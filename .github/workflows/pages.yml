@@ -38,7 +38,7 @@ jobs:
           sed -i 's/<body data-default-site=/<body data-demo="true" data-default-site=/' _site/index.html
           grep -q 'data-demo="true"' _site/index.html
           touch _site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
