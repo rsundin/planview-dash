@@ -11,6 +11,7 @@
 - **Screen profiles and guest mode** (W2): a profile per wall screen with its own start view and idle time, chosen with `?screen=<id>` or on the device. Guest mode hides placement, setup and cameras, keeps locks, alarms, garage doors and gates read-only, and can hide rooms. New guide step **Screens**
 - **The closed house** (F1): for a summer house; frost and damp warnings, and while closed a card that leads with the coldest room, heating, humidity, leaks, doors and locks, the key devices and the last visit. New guide step **Closed house**
 - **Warm up before arrival** (F2): pick when you arrive, and the card works out from the house's own history when heating has to start, then sets a date and time helper that an automation acts on
+- **The electricity price now at the grid** (E4): the grid's label on the picture says what electricity costs right now, "Buying 2.7 kW · 42 öre", green under 50 öre, yellow from 50 to 100 and red above. The levels can be changed with `energy.price.levels`; see *Electricity price* in [docs/configuration.md](docs/configuration.md#electricity-price)
 - **The house as screensaver** (W1): in kiosk mode after a while without touch, the overview full screen with a big clock, the outdoor temperature, the next calendar event, warnings and what is playing. A touch goes back; the night dim takes over at night. Turn it on in the guide's Wall screen step. A photo-frame mode comes later
 - Restart Home Assistant after updating (the goodnight action changed), then reload the dashboard
 

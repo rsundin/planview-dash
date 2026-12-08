@@ -356,6 +356,12 @@ Power may be in any of Home Assistant's power units (W, kW, MW, mW, GW, BTU/h); 
 
 **Home Assistant's own Nord Pool integration** keeps its prices behind the `nordpool.get_prices_for_date` action instead of in attributes. When the price entity has no price attributes, the card asks that action for today and, from 13:00, tomorrow. It finds the integration's config entry from the entity; set `config_entry` if that does not work, `area` (for example `"SE3"`) to pick an area, and `action_divisor` if your prices are not per MWh (default 1000, giving per kWh). `"action": false` turns this off.
 
+**The price now on the picture.** When the overview shows the energy flow, the grid's label carries the price in the slot running now, also when nothing is bought or sold: "Buying 2.7 kW · 42 öre". In kronor it is shown in öre (øre for NOK and DKK), otherwise as `0.25 EUR`. It is read in the price sensor's unit, so SEK/kWh, öre/kWh and per MWh all work. The price and the label's outline are green below the first of `levels`, yellow between them and red above the second. `levels` is per kWh in the main currency unit and defaults to `[0.5, 1]` for SEK, NOK and DKK (under 50 öre green, 50 to 100 yellow, over 100 red); other currencies get colours once `levels` is set, for example `[0.1, 0.25]` in euro. `"levels": false` keeps the price without colours, and `"flow": false` keeps it off the picture.
+
+```json
+"price": { "entity": "sensor.nordpool_kwh_se3_sek", "levels": [0.5, 1] }
+```
+
 ## Placement mode
 
 In the Home Assistant panel, administrators tap **Placera** in the header (or open `/<url_path>/edit`). On the standalone page, add `#edit` to the address. A panel lists every light, temperature sensor, thermostat, camera and switch in Home Assistant (on test data: the ones in the config plus `mock.entities`), in that order, not placed first. What matters less is folded away under **Show n more** in each group, and search still finds it: switches (most are plugs and settings, not lamps; a switch can still be placed as a lamp), a device's own diagnostic or hidden entities, and temperature sensors in no room or in a room that already shows another one.

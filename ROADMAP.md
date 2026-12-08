@@ -56,6 +56,7 @@ In beta as **1.1.0-beta.1**, published as a pre-release beside 1.0.0. Try it on 
 - **The whole house playing**: what plays where in the header, with Pause all; goodnight can pause the music and turn off the TVs. In 1.1.0-beta.1.
 - **Screen profiles and guest mode** per wall screen (moved up from 1.2). In 1.1.0-beta.1.
 - **The closed house** for a summer house, with frost and damp warnings, and **warm up before arrival** (moved up from 1.3). In 1.1.0-beta.1.
+- **The electricity price now at the grid** on the picture, green, yellow or red by level. In 1.1.0-beta.1.
 - **The house as screensaver** with clock, weather, the next event, warnings and what is playing (moved up from 1.2). A photo-frame mode comes later. In 1.1.0-beta.1.
 
 ## 1.2: More of the home on the picture
