@@ -229,3 +229,31 @@ export function nordpoolSlots(response, area = null, divisor = 1000) {
     .filter((x) => !Number.isNaN(x.start) && !Number.isNaN(x.end))
     .sort((a, b) => a.start - b.start);
 }
+
+// The electricity price now, per kWh in the main currency unit (kronor, euro), or null.
+// The slot running now when the entity has price attributes, otherwise its state (Nord
+// Pool, Tibber and Home Assistant's Nord Pool all keep the price now there). Read in the
+// entity's unit: öre, øre or cents per kWh are divided by 100, per MWh by 1000.
+export function priceNow(store, cfg, at = new Date()) {
+  if (!cfg?.entity) return null;
+  const s = store.get(cfg.entity);
+  if (!s || noReading(s)) return null;
+  const v = slotAt(priceSlots(store, cfg, at), at.getTime())?.value ?? num(s.state);
+  if (v == null) return null;
+  const unit = String(s.attributes?.unit_of_measurement ?? '').trim().toLowerCase();
+  const minor = /^(öre|øre|ore|c|ct|cent|cents|snt)\b/.test(unit) ? 100 : 1;
+  const mwh = /\/\s*mwh$/.test(unit) ? 1000 : 1;
+  return v / minor / mwh;
+}
+
+// Price levels per kWh in the main currency unit: below the first is cheap, above the
+// second is dear. energy.price.levels sets them; kronor default to 0.50 and 1.00,
+// other currencies have no colours unless set. false turns the colours off.
+const DEFAULT_LEVELS = { SEK: [0.5, 1], NOK: [0.5, 1], DKK: [0.5, 1] };
+export function priceLevel(value, cfg, currency = 'SEK') {
+  if (value == null || cfg?.levels === false) return '';
+  const set = Array.isArray(cfg?.levels) ? cfg.levels.map(num) : DEFAULT_LEVELS[currency];
+  if (!set || set.length !== 2 || set.some((x) => x == null)) return '';
+  const [lo, hi] = set;
+  return value < lo ? 'cheap' : value > hi ? 'dear' : 'mid';
+}

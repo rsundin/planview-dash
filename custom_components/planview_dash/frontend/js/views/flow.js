@@ -12,9 +12,10 @@
 // and the grid comes in from the bottom edge below it; battery and charger need a
 // point to be drawn. The split itself is in power.js.
 
-import { sv, centroid, inside, clamp } from '../util.js';
+import { sv, centroid, inside, clamp, fmt } from '../util.js';
 import { t } from '../i18n.js';
 import { MIN_KW, powerIds, readPower, splitPower, kwText } from '../power.js';
+import { priceNow, priceLevel, priceSlots, slotAt } from '../entities.js';
 
 export function createFlow({ site, store, ov, size: [W, H] }) {
   const E = site.energy ?? {};
@@ -38,6 +39,9 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
   };
   const ids = powerIds({ ...E, pv_power: pvId });
   if (!ids.length) return g;
+  // The electricity price now goes in the grid's label, coloured cheap, middling or dear.
+  const price = at.grid && E.price?.entity && E.price.flow !== false ? E.price : null;
+  if (price) ids.push(price.entity);
 
   const lines = sv('g'), tags = sv('g');
   g.append(lines, tags);
@@ -72,7 +76,7 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     ends[k] = { dot, tag };
   }
 
-  store.watch(ids, () => {
+  const draw = () => {
     const p = readPower(store, E, pvId);
     const flows = new Map(splitPower(p).map((f) => [`${f.from}>${f.to}`, f.kw]));
     for (const [key, el] of pairs) {
@@ -96,19 +100,34 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
       battery: p.silent.includes('battery') ? quiet('battery') : Math.abs(p.battery ?? 0) >= MIN_KW
         ? [t(p.battery > 0 ? 'flow.batteryOut' : 'flow.batteryIn'), kwText(Math.abs(p.battery), site.locale), socText]
         : [t('flow.battery'), socText],
-      grid: p.silent.includes('grid') ? quiet('grid') : Math.abs(p.grid ?? 0) >= MIN_KW ? [t(p.grid > 0 ? 'flow.buying' : 'flow.selling'), kwText(Math.abs(p.grid), site.locale)] : null,
+      grid: p.silent.includes('grid') ? quiet('grid') : Math.abs(p.grid ?? 0) >= MIN_KW ? [t(p.grid > 0 ? 'flow.buying' : 'flow.selling'), kwText(Math.abs(p.grid), site.locale)] : [t('flow.part.grid'), ''],
       car: p.silent.includes('car') ? quiet('car') : (p.car ?? 0) >= MIN_KW ? [t('flow.carCharging'), kwText(p.car, site.locale)] : null,
       house: (p.house ?? 0) >= MIN_KW ? [t('flow.house'), kwText(p.house, site.locale)] : null,
     };
+    const priced = price ? priceNow(store, price) : null;
+    if (text.grid) text.grid[3] = priced == null ? null : { text: priceText(priced, site), level: priceLevel(priced, price, site.currency) };
     for (const [k, end] of Object.entries(ends)) {
       const v = text[k];
-      const on = !!v && !!(v[1] || v[2]);
+      const on = !!v && !!(v[1] || v[2] || v[3]);
       end.dot.classList.toggle('is-on', on);
       end.tag.g.classList.toggle('is-on', on);
       end.tag.g.classList.toggle('is-silent', p.silent.includes(k));
       if (on) end.tag.set(...v);
     }
-  });
+  };
+  store.watch(ids, draw);
+
+  // A new price slot can start without the price entity changing: look again every 30 s.
+  if (price) {
+    let slot = null, seen = false;
+    const timer = setInterval(() => {
+      if (g.isConnected) seen = true;
+      else if (seen) { clearInterval(timer); return; } // the picture was rebuilt
+      const at = new Date();
+      const now = slotAt(priceSlots(store, price, at), at.getTime())?.start ?? null;
+      if (now !== slot) { slot = now; draw(); }
+    }, 30000);
+  }
 
   return g;
 
@@ -118,7 +137,9 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     const word = sv('tspan', { class: 'ov-flow-word' });
     const value = sv('tspan', { class: 'ov-flow-kw' });
     const extra = sv('tspan', { class: 'ov-flow-extra' });
-    const text = sv('text', { 'text-anchor': 'middle', y: 6 }, word, value, extra);
+    const sep = sv('tspan', { class: 'ov-flow-extra' });
+    const cost = sv('tspan', { class: 'ov-flow-price' });
+    const text = sv('text', { 'text-anchor': 'middle', y: 6 }, word, value, extra, sep, cost);
     const gg = sv('g', { class: `ov-flow-tag ${cls}` }, rect, text);
     let shown = null;
     const fit = (textWidth) => {
@@ -130,23 +151,33 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     };
     return {
       g: gg,
-      set(w, v, x2 = '') {
+      set(w, v, x2 = '', pr = null) {
         // Unchanged text needs no new measurement (which makes the browser lay out the page).
-        const key = `${w}|${v}|${x2}`;
+        const key = `${w}|${v}|${x2}|${pr?.text}|${pr?.level}`;
         if (key === shown) return;
         shown = key;
-        word.textContent = w ? `${w} ` : '';
+        word.textContent = w ? `${w}${v ? ' ' : ''}` : '';
         value.textContent = v;
         extra.textContent = x2 ? ` · ${x2}` : '';
+        sep.textContent = pr ? '\u00a0·\u00a0' : '';
+        cost.textContent = pr?.text ?? '';
+        if (pr?.level) gg.dataset.price = pr.level; else delete gg.dataset.price;
         // A guess first (Barlow about 8 px a character, IBM Plex Mono 10 px), then the
         // measured width once the label is on the page.
-        fit((word.textContent.length + extra.textContent.length) * 8 + v.length * 10.2);
+        fit((word.textContent.length + extra.textContent.length + sep.textContent.length) * 8 + (v.length + cost.textContent.length) * 10.2);
         requestAnimationFrame(() => {
           try { const w = text.getBBox().width; if (w > 0) fit(w); } catch { /* not drawn */ }
         });
       },
     };
   }
+}
+
+// "42 öre" in kronor, otherwise "0.25 EUR" (value per kWh in the main currency unit).
+const MINOR = { SEK: 'öre', NOK: 'øre', DKK: 'øre' };
+function priceText(v, site) {
+  const minor = MINOR[site.currency];
+  return minor ? `${Math.round(v * 100)} ${minor}` : `${fmt(v, 2, site.locale)} ${site.currency}`;
 }
 
 // A gentle bow from a to b, so lines between the same points in other pairs do not overlap.

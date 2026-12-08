@@ -375,6 +375,11 @@ Competitors show people, openings, media, appliances, cameras and power where th
 ### E2: Car charging plan. Status: todo. Size: S. Depends: E1
 - **What:** With a car battery level entity, the car end of the flow shows the level. The cheapest window from the price card is offered as "Charge 01:15–04:15 for 0.42 kr/kWh on average", read-only. It uses the charger's own planned window if the charger integration exposes one.
 
+### E4: The electricity price now at the grid. Status: done (v1.1.0-beta.1). Size: S
+- **Why:** The owner's wish (8 December 2026): see what electricity costs right now where it comes into the house, without reading the price card.
+- **What:** The grid's label on the overview carries the price in the slot running now, in öre, green under 50, yellow 50 to 100 and red above; `energy.price.levels` changes the levels, `"flow": false` turns it off. Read in the sensor's unit (SEK/kWh, öre/kWh, per MWh).
+- **Done when:** a browser test covers the levels, the units, an idle and a not-responding grid, euro without levels, and turning it off.
+
 ### E3: Capacity peak (optional). Status: todo. Size: S
 - **Why:** The 2027 requirement for capacity tariffs was stopped, but the 30–50 Swedish grid companies that already charge by peak keep doing so [R35].
 - **What:** Off by default. The guide's Energy step sets the rule (hourly average, number of peaks per month, day or night hours). The energy card then shows this hour's average so far against the month's peaks, and a warning appears when the hour is on its way to a new peak.
