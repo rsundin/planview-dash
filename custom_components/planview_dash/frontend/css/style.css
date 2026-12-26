@@ -185,6 +185,35 @@ button { font: inherit; color: inherit; }
 .zoom-layer.is-animating { transition: transform 0.25s ease; }
 .zoom-reset { position: absolute; right: 12px; top: 12px; z-index: 6; }
 .stage-hint { margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
+.stage-box { position: relative; min-width: 0; }
+/* What the colours mean, and Replay the day, in the picture's lower left corner. */
+.stage-corner { position: absolute; left: 12px; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; max-width: calc(100% - 24px); pointer-events: none; }
+.stage-corner > * { pointer-events: auto; }
+.stage-corner .chip { background: var(--surface); }
+.layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.layers[hidden], .layers [hidden] { display: none; }
+.layer-seg { background: var(--surface); }
+.layer-legend { width: 168px; padding: 5px 9px; border-radius: var(--r); background: var(--surface); pointer-events: none; }
+.layer-bar { display: block; height: 6px; border-radius: 3px; }
+.layer-legend[data-layer='temperature'] .layer-bar { background: linear-gradient(to right, #468cff, #96cdff 30%, rgba(150, 205, 255, 0.15) 47%, rgba(255, 196, 120, 0.15) 53%, #ffc478 70%, #ff5230); }
+.layer-legend[data-layer='humidity'] .layer-bar { background: linear-gradient(to right, #e8be78, rgba(232, 190, 120, 0.15) 35%, rgba(70, 140, 255, 0.15) 65%, #468cff); }
+.layer-legend[data-layer='co2'] .layer-bar { background: linear-gradient(to right, rgba(255, 196, 120, 0.15), #ffc478 55%, #ff5230); }
+.layer-legend[data-layer='power'] .layer-bar { background: linear-gradient(to right, rgba(255, 207, 74, 0.1), #ffcf4a); }
+.layer-ends { display: flex; justify-content: space-between; margin-top: 2px; font: 500 11.5px var(--f-mono); color: var(--ink); }
+.heat-toggle.is-active { border-color: var(--warm); color: var(--warm); }
+.stage-wrap:has(.music-bar:not([hidden])) .stage-corner, .is-replay .replay-start { display: none; }
+.replay-bar { flex: none; margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--glow); border-radius: var(--r); background: var(--surface); }
+.replay-bar[hidden] { display: none; }
+.replay-bar input { flex: 1; min-width: 140px; accent-color: var(--glow); }
+.replay-at { min-width: 6.5em; text-align: center; }
+.is-replay .stage-corner { bottom: 76px; }
+.is-replay .music-toggle { display: none; }
+.is-embed .stage-corner { display: none; }
+@media (max-width: 760px) { .stage-corner { position: static; margin-top: 8px; max-width: none; } }
+.top-users-box[hidden] { display: none; }
+.top-users-box h3 { margin: 12px 0 4px; }
+.top-users { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 14px; }
+.top-users li { display: flex; justify-content: space-between; gap: 12px; }
 .back { position: absolute; left: 12px; top: 12px; z-index: 5; }
 /* The music view (views/music.js): the switch on the plan, and the bar under it. */
 .music-toggle { position: absolute; right: 12px; top: 12px; z-index: 5; }
@@ -228,6 +257,9 @@ button { font: inherit; color: inherit; }
 /* --dusk runs from 0 (day) to 1 (evening), following the sun when the header says Auto. */
 .ov .ov-lower { filter: brightness(calc(1 - 0.58 * var(--dusk, 0))) saturate(calc(1 - 0.4 * var(--dusk, 0))) contrast(calc(1 + 0.08 * var(--dusk, 0))); }
 /* With a dedicated night render: crossfade to it instead of darkening the day photo */
+.ov-photo { opacity: var(--dusk, 0); transition: opacity 0.9s ease; }
+.ov-photo-shape { transition: opacity 0.6s ease; }
+.ov.is-lifting .ov-photo, .ov.is-lifting .ov-heat, .ov.is-lifting .ov-temps, .ov.is-lifting .ov-daymarks { opacity: 0; transition: opacity 0.2s; }
 .ov-img-night { opacity: 0; transition: opacity 1.2s ease; }
 .ov.has-night-image .ov-img-night { opacity: var(--dusk, 0); }
 .ov.has-night-image .ov-lower { filter: brightness(calc(1 - 0.28 * var(--dusk, 0))) saturate(calc(1 - 0.15 * var(--dusk, 0))) contrast(calc(1 + 0.05 * var(--dusk, 0))); }
@@ -248,6 +280,20 @@ button { font: inherit; color: inherit; }
 .ov-glows { opacity: calc(0.6 + 0.4 * var(--dusk, 0)); }
 .ov-windows { opacity: calc(0.45 + 0.55 * var(--dusk, 0)); }
 .ov-zone, .ov-window { transition: opacity 0.6s ease; }
+.ov-daymarks { pointer-events: none; opacity: calc(1 - var(--dusk, 0)); transition: opacity 0.9s ease; }
+.ov-daymarks > * { color: var(--glow); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0; transition: opacity 0.5s ease; }
+.ov-daymarks > .is-on { opacity: 1; }
+.ov-daymarks > polygon { fill: currentColor; fill-opacity: 0.35; stroke-width: 1.5; }
+.ov-daydot { fill: var(--glow-core); stroke: none; }
+.ov-daymarks circle:not(.ov-daydot) { fill: rgba(8, 16, 13, 0.4); }
+/* Warm and cold per building (heat.js): the temperature at its top, and the heat view. */
+.ov-heat { pointer-events: none; opacity: 0; transition: opacity 0.5s ease; }
+.ov.is-heat .ov-heat { opacity: 1; }
+.ov-temps { pointer-events: none; }
+.ov-temp rect { fill: var(--surface-solid); fill-opacity: 0.85; stroke: var(--line); stroke-width: 1.5; }
+.ov-temp text { fill: var(--ink); font: 600 17px var(--f-mono); }
+.ov-temp-flame { fill: var(--warm); }
+.ov-temp-lamp { fill: var(--glow); }
 .ov-lamp-core { fill: var(--glow-core); }
 .ov-strip-bloom, .ov-strip-thread { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .ov-strip-bloom { stroke: var(--lamp, var(--glow)); stroke-opacity: 0.75; }
@@ -286,9 +332,19 @@ button { font: inherit; color: inherit; }
 .fp-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .fp-outline { fill: var(--floor); }
 .fp-room { fill: transparent; cursor: pointer; transition: fill 0.6s ease; stroke: transparent; vector-effect: non-scaling-stroke; stroke-width: 2px; }
-.fp-room[data-comfort='cold'] { fill: rgba(108, 184, 255, 0.17); }
-.fp-room[data-comfort='ok'] { fill: rgba(123, 213, 156, 0.08); }
-.fp-room[data-comfort='warm'] { fill: rgba(255, 138, 76, 0.17); }
+/* A room with a lamp on: its part of the picture at full strength, up to its walls. */
+.fp-lits, .fp-suns { pointer-events: none; }
+.fp-lit { transition: opacity 0.6s ease; }
+.fp-lit:not(.is-on) { visibility: hidden; transition: opacity 0.6s ease, visibility 0s 0.6s; }
+.fp-lit-floor { fill: var(--glow); fill-opacity: 0.16; }
+/* Being heated right now: a warm glow that breathes. */
+.fp-heating { opacity: 0; transition: opacity 0.8s ease; }
+.fp-heating.is-on { opacity: 0.6; animation: heat-breathe 5s ease-in-out infinite; }
+@keyframes heat-breathe { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .fp-heating.is-on { animation: none; } }
+.fp-sun { fill: #ffd97a; fill-opacity: 0.36; transition: opacity 1.2s ease; }
+.fp-drawn-wall { fill: none; stroke: var(--wall); stroke-linejoin: miter; }
+.fp-drawn-floor { fill: var(--floor); }
 .fp-room:hover, .fp-room:focus-visible, .fp-room.is-selected { stroke: var(--accent); outline: none; }
 .fp-glows { mix-blend-mode: screen; pointer-events: none; }
 .fp-halo { transition: opacity 0.5s ease; }
@@ -305,6 +361,8 @@ button { font: inherit; color: inherit; }
 .fp-lamp-hit { fill: transparent; }
 .fp-lamp-ring { fill: var(--bg); stroke: var(--muted-2); transition: stroke 0.3s; }
 .fp-lamp-core { fill: var(--muted-2); transition: fill 0.3s; }
+.fp-lamp-level { fill: none; stroke: var(--lamp-core, var(--glow-core)); stroke-linecap: round; stroke-dasharray: calc(var(--level, 0) * 1px) 100px; opacity: 0; transition: stroke-dasharray 0.4s ease, opacity 0.3s; }
+.fp-lamp.is-on .fp-lamp-level { opacity: 1; }
 .fp-lamp.is-on .fp-lamp-ring { stroke: var(--lamp, var(--glow)); }
 .fp-lamp.is-on .fp-lamp-core { fill: var(--lamp-core, var(--glow-core)); }
 .fp-lamp:hover .fp-lamp-ring, .fp-lamp:focus-visible .fp-lamp-ring { stroke: var(--accent); }
@@ -525,6 +583,7 @@ input[type='range'] { width: 100%; accent-color: var(--glow); }
   #app { height: 100%; display: flex; flex-direction: column; }
   .top { width: 100%; max-width: none; margin-bottom: 10px; }
   .layout { flex: 1; min-height: 0; width: 100%; max-width: none; grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px); grid-template-rows: 100%; }
+  .stage-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .stage-wrap { height: 100%; display: flex; flex-direction: column; min-height: 0; }
   .stage { flex: 1; min-height: 0; }
   .ov { position: absolute; inset: 0; aspect-ratio: auto !important; height: 100%; }
@@ -696,7 +755,7 @@ pre.setup-code { margin: 0; padding: 10px 12px; background: var(--bg); border: 1
 .fp-picture { filter: brightness(calc(1 - var(--fp-dim, 0.25))); }
 .stage.is-night .fp-picture { filter: brightness(calc((1 - var(--fp-dim, 0.25)) * 0.5)) saturate(0.7) contrast(1.05); }
 .stage.is-night .fp-halo { transform-box: fill-box; transform-origin: center; transform: scale(1.25); }
-.stage.is-night .fp.has-picture .fp-room[data-comfort='ok'] { fill: transparent; }
+.stage.is-night .fp-lit { filter: brightness(0.72) saturate(0.95) sepia(0.18); }
 .stage.is-night .fp-glows { filter: brightness(1.35) saturate(1.15); }
 
 /* ---------- kiosk mode: only the dashboard */
@@ -757,7 +816,7 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
 .ov-flow-line.is-on, .ov-flow-tag.is-on, .ov-flow-end.is-on { opacity: 1; }
 .ov.is-lifting .ov-flow { opacity: 0; transition: opacity 0.2s; }
 .ov-flow-track { fill: none; stroke: currentColor; stroke-opacity: 0.35; stroke-linecap: round; stroke-width: 3px; transition: stroke-width 0.8s ease; }
-.ov-flow-dots { fill: none; stroke: currentColor; stroke-width: 7px; stroke-linecap: round; stroke-dasharray: 0 26; animation: flow-run 1.5s linear infinite; filter: drop-shadow(0 0 4px currentColor); transition: stroke-width 0.8s ease; }
+.ov-flow-dots { fill: none; stroke: currentColor; stroke-width: 7px; stroke-linecap: round; stroke-dasharray: 0 calc(var(--gap, 26) * 1px); animation: flow-run 1.5s linear infinite; filter: drop-shadow(0 0 4px currentColor); transition: stroke-width 0.8s ease; }
 .ov-flow-end { fill: var(--surface-solid); stroke: currentColor; stroke-width: 3; }
 .ov-flow-tag.is-silent rect { stroke-dasharray: 5 4; stroke-opacity: 0.8; }
 .ov-flow-tag rect { fill: var(--surface-solid); fill-opacity: 0.88; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 1.5; }
@@ -776,7 +835,20 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
 .ov-flow .is-battery { color: var(--flow-battery); }
 .ov-flow .is-car { color: var(--flow-car); }
 .ov-flow .is-house { color: var(--ink); }
-@keyframes flow-run { to { stroke-dashoffset: -26; } }
+/* A line from the grid is as cheap or dear as the electricity is now. */
+.ov-flow-line.is-grid[data-price='cheap'], .ov-use-arc.is-grid[data-price='cheap'] { color: var(--price-cheap); }
+.ov-flow-line.is-grid[data-price='mid'], .ov-use-arc.is-grid[data-price='mid'] { color: var(--price-mid); }
+.ov-flow-line.is-grid[data-price='dear'], .ov-use-arc.is-grid[data-price='dear'] { color: var(--price-dear); }
+.ov-use { opacity: 0; transition: opacity 0.8s ease; }
+.ov-use.is-on { opacity: 1; }
+.ov-use circle { transition: r 0.8s ease; }
+.ov-use-arc { fill: none; stroke: currentColor; stroke-width: 5; }
+.ov-flow-tag .ov-gauge-cell { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.ov-flow-tag .ov-gauge-tip { fill: var(--ink); }
+.ov-flow-tag .ov-gauge-level { fill: var(--price-cheap); }
+.ov-flow-tag .ov-gauge[data-level='mid'] .ov-gauge-level { fill: var(--price-mid); }
+.ov-flow-tag .ov-gauge[data-level='low'] .ov-gauge-level { fill: var(--price-dear); }
+@keyframes flow-run { to { stroke-dashoffset: calc(var(--gap, 26) * -1px); } }
 @media (prefers-reduced-motion: reduce) { .ov-flow-dots { animation: none; } }
 
 /* ---------- weather on the overview picture */
@@ -813,6 +885,42 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
 .shape-mid { fill: var(--glow); opacity: 0.75; cursor: copy; }
 .shape-msg { min-width: 8em; }
 
+/* The drawing board (ui/setup/board.js): tools, a picture that stays open, and what is selected. */
+.board { gap: 8px; background: #050a08; }
+.board .draw-bar { padding-bottom: 0; }
+.board-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.board-help { margin: 0; flex: 1; min-width: 200px; }
+.board-tools { flex-wrap: wrap; border-radius: 18px; }
+.board-stage { position: relative; }
+.board-svg { touch-action: none; outline: none; }
+.board-zoom { min-width: 40px; }
+.board-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 44px; }
+.board-inspect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board-inspect .setup-input { width: auto; max-width: 260px; }
+.board-msg { margin: 0; }
+.board-item { cursor: pointer; outline: none; }
+.board-item polygon, .board-item polyline, .board-item > circle:not(.board-hit) { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.board-item.is-behind { pointer-events: none; opacity: 0.55; }
+.board-item:hover polygon, .board-item:focus-visible polygon { stroke-width: 3px; }
+.board-item.is-selected polygon, .board-item.is-selected polyline, .board-item.is-selected > circle:not(.board-hit) { stroke: var(--glow); stroke-width: 3px; }
+.board-item text { font-variant-numeric: tabular-nums; pointer-events: none; }
+.board-item > circle:not(.board-hit) { fill: rgba(255, 178, 74, 0.55); stroke: var(--glow-core); }
+.board-item.draw-energy > circle:not(.board-hit) { fill: rgba(140, 196, 255, 0.6); stroke: #fff; }
+.board-item.draw-window polyline { fill: none; stroke: var(--glow); stroke-width: 6px; }
+.board-item.draw-tile polygon { stroke-dasharray: 8 6; fill: rgba(140, 196, 255, 0.18); stroke: var(--flow-grid); }
+.board-item.draw-suggest polygon { stroke-dasharray: 6 5; stroke: #ff6bd6; fill: rgba(255, 107, 214, 0.15); }
+.board-item.draw-suggest > circle:not(.board-hit) { stroke: #ff6bd6; fill: rgba(255, 107, 214, 0.35); }
+.board-hit { fill: transparent; stroke: none; }
+.board-item.draw-shape polyline.board-hit { fill: none; stroke: transparent; stroke-width: 26px; pointer-events: stroke; }
+.board-grip { cursor: grab; }
+.board .draw-live { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.board-grid line { stroke: var(--line); stroke-width: 1px; }
+.board-north { display: inline-block; font-size: 20px; line-height: 1; transition: transform 0.2s; }
+.board-north.is-unset { opacity: 0.3; }
+.board .draw-pick .setup-input { width: 76px; }
+.board-preview { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4, 9, 7, 0.96); }
+.board-preview .ov { max-height: 100%; width: auto; height: 100%; }
+
 /* placement mode: drag lamps */
 .is-editing [data-drag] { cursor: grab; touch-action: none; }
 .is-editing [data-drag].is-dragging { cursor: grabbing; opacity: 0.5; }
@@ -843,7 +951,7 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
 /* ---------- the house as screensaver (ui/ambient.js): the picture full screen, a clock on it */
 .is-ambient .stage-wrap { position: fixed; inset: 0; z-index: 72; }
 .is-ambient .stage { height: 100vh; height: 100dvh; border: 0; border-radius: 0; aspect-ratio: auto; }
-.is-ambient .stage-wrap > :not(.stage), .is-ambient .zoom-reset { display: none !important; }
+.is-ambient .stage-wrap > :not(.stage-box), .is-ambient .stage-corner, .is-ambient .replay-bar, .is-ambient .zoom-reset { display: none !important; }
 .ambient {
   position: fixed; inset: 0; z-index: 73; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none;
   display: flex; align-items: flex-end; padding: clamp(16px, 4vw, 56px);
@@ -875,6 +983,7 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
 .is-lite .fp-picture { opacity: calc(1 - var(--fp-dim, 0.25)); }
 .is-lite .stage.is-night .fp-picture { opacity: calc((1 - var(--fp-dim, 0.25)) * 0.53); }
 .is-lite .ov:not(.is-active) { opacity: 0; }
+.is-lite .stage.is-night .fp-lit { filter: none; }
 .is-lite .ov-window-bloom, .is-lite .ov-wash, .is-lite .ov-solar-sweep, .is-lite .ov-wx::after { display: none; }
 .is-lite .stage.is-night .fp-halo { transform: none; }
 .is-lite .sheet, .is-lite .bell { background: rgba(4, 9, 7, 0.9); }
@@ -886,7 +995,7 @@ details.alert .alert-action { margin: 4px 0 2px; font-size: 13px; }
    on the picture the labels and lamps grow in place. */
 body[data-text="large"] { --ts: 1.15; }
 body[data-text="xlarge"] { --ts: 1.3; }
-body[data-text] :is(.top, .side, .panel, .alerts, .banner, .stage-hint, .back, .zoom-reset, .toast, .goodnight, .sheet-card) { zoom: var(--ts); }
+body[data-text] :is(.top, .side, .panel, .alerts, .banner, .stage-hint, .back, .stage-corner, .replay-bar, .zoom-reset, .toast, .goodnight, .sheet-card) { zoom: var(--ts); }
 /* Lengths of the screen itself must not grow with the text. */
 body[data-text] .panel { width: min(400px, calc(100vw / var(--ts))); }
 body[data-text] .sheet-card { width: min(460px, calc(100% / var(--ts))); }
@@ -905,6 +1014,7 @@ body.is-embed { padding: 0; overflow: hidden; }
 .is-embed .top, .is-embed .side, .is-embed .stage-hint, .is-embed .alerts, .is-embed .banner { display: none !important; }
 .is-embed .layout { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; display: block; }
 .is-embed .stage-wrap { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.is-embed .stage-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .is-embed .stage { flex: 1; min-height: 0; border: 0; border-radius: 0; aspect-ratio: auto; }
 .is-embed .ov { position: absolute; inset: 0; aspect-ratio: auto !important; height: 100%; }
 .is-embed .ov-lower { height: 100%; }

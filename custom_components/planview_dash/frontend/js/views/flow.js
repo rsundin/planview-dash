@@ -3,6 +3,13 @@
 // and faster with more power, with the kilowatts on the line. Solar charging the
 // battery runs straight from the roof to the battery, not through the house.
 //
+// A line has its own kilowatts only when they say something the labels at its ends do not:
+// when the source goes several ways and the receiver is fed from several sources.
+//
+// Round the house a ring shows what it uses, as large as the use, in the colours of where
+// it comes from. The battery's label has a gauge. Lines from the grid take the colour of
+// the electricity price now, when there is one.
+//
 // Labels at the battery, the grid, the car charger and the house say what each one does
 // ("Selling 2.4 kW"). The solar panels have their own kW label (overview.js).
 //
@@ -44,7 +51,13 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
   if (price) ids.push(price.entity);
 
   const lines = sv('g'), tags = sv('g');
-  g.append(lines, tags);
+  // What the house uses: a glow that grows with it, and an arc for each source.
+  const use = sv('g', { class: 'ov-use', transform: `translate(${house[0]} ${house[1]})` });
+  const useId = `use-${site.id.replace(/\W/g, '')}`;
+  const useGlow = sv('circle', { class: 'ov-use-glow', fill: `url(#${useId})` });
+  const useArcs = ['solar', 'battery', 'grid'].map((k) => [k, sv('circle', { class: `ov-use-arc is-${k}`, pathLength: 100, transform: 'rotate(-90)' })]);
+  use.append(sv('defs', {}, sv('radialGradient', { id: useId }, sv('stop', { offset: '0.3', 'stop-color': '#fff', 'stop-opacity': '0.34' }), sv('stop', { offset: '1', 'stop-color': '#fff', 'stop-opacity': '0' }))), useGlow, ...useArcs.map(([, a]) => a));
+  g.append(use, lines, tags);
 
   // One line per source -> sink pair, made once and switched on and off.
   const PAIRS = [['solar', 'house'], ['solar', 'car'], ['solar', 'battery'], ['solar', 'grid'],
@@ -78,19 +91,46 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
 
   const draw = () => {
     const p = readPower(store, E, pvId);
-    const flows = new Map(splitPower(p).map((f) => [`${f.from}>${f.to}`, f.kw]));
+    const split = splitPower(p);
+    const flows = new Map(split.map((f) => [`${f.from}>${f.to}`, f.kw]));
+    const priced = price ? priceNow(store, price, new Date(store.now())) : null;
+    const dear = priced == null ? null : priceLevel(priced, price, site.currency);
     for (const [key, el] of pairs) {
       const v = flows.get(key) ?? 0;
       const on = v >= MIN_KW;
       el.line.classList.toggle('is-on', on);
-      el.tag.g.classList.toggle('is-on', on);
+      const [from, to] = key.split('>');
+      const says = on && split.filter((f) => f.from === from).length > 1 && split.filter((f) => f.to === to).length > 1;
+      el.tag.g.classList.toggle('is-on', says);
+      if (from === 'grid' && dear) el.line.dataset.price = dear; else delete el.line.dataset.price;
       if (!on) continue;
-      const w = clamp(3 + v * 2, 3, 16);
+      const w = clamp(3 + v * 1.4, 3, 10);
+      // More power: dots closer together as well as faster.
+      const gap = clamp(34 - v * 2.5, 18, 34);
       el.track.style.strokeWidth = `${w}px`;
-      el.dots.style.strokeWidth = `${w + 4}px`;
+      el.dots.style.strokeWidth = `${w + 3}px`;
+      el.dots.style.setProperty('--gap', gap.toFixed(1));
       // 3 s per loop at a trickle, down to 0.5 s at 5 kW and more
-      el.dots.style.animationDuration = `${clamp(3 / (1 + v), 0.5, 3).toFixed(2)}s`;
-      el.tag.set('', kwText(v, site.locale));
+      el.dots.style.animationDuration = `${clamp((3 / (1 + v)) * (gap / 26), 0.5, 3).toFixed(2)}s`;
+      if (says) el.tag.set('', kwText(v, site.locale));
+    }
+    const used = p.house ?? 0;
+    use.classList.toggle('is-on', used >= MIN_KW);
+    if (used >= MIN_KW) {
+      const r = clamp(20 + 16 * Math.sqrt(used), 24, 72);
+      useGlow.setAttribute('r', (r * 1.7).toFixed(1));
+      const into = split.filter((f) => f.to === 'house');
+      const all = into.reduce((a, f) => a + f.kw, 0);
+      let from = 0;
+      for (const [k, arc] of useArcs) {
+        const part = all ? ((into.find((f) => f.from === k)?.kw ?? 0) / all) * 100 : 0;
+        arc.setAttribute('r', r.toFixed(1));
+        arc.style.strokeDasharray = part > 99.5 ? 'none' : `${Math.max(0, part - 2).toFixed(1)} 100`;
+        arc.style.strokeDashoffset = (-from).toFixed(1);
+        arc.style.display = part > 0.5 ? '' : 'none';
+        if (k === 'grid' && dear) arc.dataset.price = dear; else delete arc.dataset.price;
+        from += part;
+      }
     }
     const soc = E.battery_soc ? store.get(E.battery_soc)?.state : null;
     const socText = soc != null && Number.isFinite(+soc) ? `${Math.round(+soc)} %` : '';
@@ -99,13 +139,13 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     const text = {
       battery: p.silent.includes('battery') ? quiet('battery') : Math.abs(p.battery ?? 0) >= MIN_KW
         ? [t(p.battery > 0 ? 'flow.batteryOut' : 'flow.batteryIn'), kwText(Math.abs(p.battery), site.locale), socText]
-        : [t('flow.battery'), socText],
+        : [socText ? '' : t('flow.battery'), '', socText],
       grid: p.silent.includes('grid') ? quiet('grid') : Math.abs(p.grid ?? 0) >= MIN_KW ? [t(p.grid > 0 ? 'flow.buying' : 'flow.selling'), kwText(Math.abs(p.grid), site.locale)] : [t('flow.part.grid'), ''],
       car: p.silent.includes('car') ? quiet('car') : (p.car ?? 0) >= MIN_KW ? [t('flow.carCharging'), kwText(p.car, site.locale)] : null,
       house: (p.house ?? 0) >= MIN_KW ? [t('flow.house'), kwText(p.house, site.locale)] : null,
     };
-    const priced = price ? priceNow(store, price) : null;
-    if (text.grid) text.grid[3] = priced == null ? null : { text: priceText(priced, site), level: priceLevel(priced, price, site.currency) };
+    if (text.grid) text.grid[3] = priced == null ? null : { text: priceText(priced, site), level: dear };
+    if (ends.battery) ends.battery.tag.charge(p.silent.includes('battery') || !socText ? null : clamp(+soc, 0, 100));
     for (const [k, end] of Object.entries(ends)) {
       const v = text[k];
       const on = !!v && !!(v[1] || v[2] || v[3]);
@@ -123,6 +163,7 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     const timer = setInterval(() => {
       if (g.isConnected) seen = true;
       else if (seen) { clearInterval(timer); return; } // the picture was rebuilt
+      if (store.past) return;
       const at = new Date();
       const now = slotAt(priceSlots(store, price, at), at.getTime())?.start ?? null;
       if (now !== slot) { slot = now; draw(); }
@@ -140,10 +181,17 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     const sep = sv('tspan', { class: 'ov-flow-extra' });
     const cost = sv('tspan', { class: 'ov-flow-price' });
     const text = sv('text', { 'text-anchor': 'middle', y: 6 }, word, value, extra, sep, cost);
-    const gg = sv('g', { class: `ov-flow-tag ${cls}` }, rect, text);
-    let shown = null;
+    const cell = sv('rect', { class: 'ov-gauge-cell', y: -7, width: 26, height: 14, rx: 3 });
+    const level = sv('rect', { class: 'ov-gauge-level', y: -5, height: 10, rx: 1.5 });
+    const gauge = sv('g', { class: 'ov-gauge' }, cell, level, sv('rect', { class: 'ov-gauge-tip', x: 26.5, y: -3, width: 2.5, height: 6, rx: 1 }));
+    gauge.style.display = 'none';
+    const gg = sv('g', { class: `ov-flow-tag ${cls}` }, rect, gauge, text);
+    let shown = null, room = 0, last = 0;
     const fit = (textWidth) => {
-      const width = textWidth + 24;
+      last = textWidth;
+      const width = textWidth + 24 + room;
+      text.setAttribute('x', room / 2);
+      gauge.setAttribute('transform', `translate(${(-width / 2 + 11).toFixed(1)} 0)`);
       rect.setAttribute('x', (-width / 2).toFixed(1));
       rect.setAttribute('width', width.toFixed(1));
       const cx = clamp(x, width / 2 + 4, W - width / 2 - 4), cy = clamp(y, 19, H - 19);
@@ -151,6 +199,15 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
     };
     return {
       g: gg,
+      // The battery's gauge: how full, red when nearly empty; null hides it.
+      charge(v) {
+        const want = v == null ? 0 : 35;
+        gauge.style.display = v == null ? 'none' : '';
+        level.setAttribute('width', (((v ?? 0) / 100) * 22).toFixed(1));
+        level.setAttribute('x', 2);
+        gauge.dataset.level = v < 20 ? 'low' : v < 50 ? 'mid' : 'high';
+        if (want !== room) { room = want; fit(last); }
+      },
       set(w, v, x2 = '', pr = null) {
         // Unchanged text needs no new measurement (which makes the browser lay out the page).
         const key = `${w}|${v}|${x2}|${pr?.text}|${pr?.level}`;
@@ -158,7 +215,7 @@ export function createFlow({ site, store, ov, size: [W, H] }) {
         shown = key;
         word.textContent = w ? `${w}${v ? ' ' : ''}` : '';
         value.textContent = v;
-        extra.textContent = x2 ? ` · ${x2}` : '';
+        extra.textContent = x2 ? `${w || v ? ' · ' : ''}${x2}` : '';
         sep.textContent = pr ? '\u00a0·\u00a0' : '';
         cost.textContent = pr?.text ?? '';
         if (pr?.level) gg.dataset.price = pr.level; else delete gg.dataset.price;

@@ -23,7 +23,8 @@ Take these in order. L1, L2, H4 and L3 come before S5 because they are what the 
 15. Done in 1.1.0-beta.1: **MU1** Speakers and screens in their rooms, then **MU2** now playing in the room panel (owner's choice 27 November 2026: music and the summer house take turns; tasks in [after-1.0.md](after-1.0.md) until they move here)
 16. Done in 1.1.0-beta.1: **W2** Screen profiles and guest mode, then **F1** summer house mode and **F2** warm-up before arrival (F1 depends on W2)
 17. Done in 1.1.0-beta.1: **MU3** The music view when the roof is lifted, then **MU4** the whole house playing
-18. Done in 1.1.0-beta.1 (photo frame later): **W1** The house as screensaver, then the rest of [after-1.0.md](after-1.0.md#proposed-order-after-10): 1.2 lights, temperature and energy, 1.3 people, doors and windows, vacuums
+18. Done in 1.1.0-beta.1 (photo frame later): **W1** The house as screensaver
+19. Done in 1.1.0-beta.1: light, warmth and quicker drawing, **LV1**–**LV7** with **H5**, **H6** and **RP1** (owner's choice 26 December 2026; tasks in [after-1.0.md](after-1.0.md#light-warmth-and-quicker-drawing-lv1lv7)), then the rest of [after-1.0.md](after-1.0.md#proposed-order-after-10): 1.2 lights, temperature and energy, 1.3 people, doors and windows, vacuums
 
 ## How to work this plan
 
@@ -356,7 +357,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
 - **Files:** `ui/camera.js` (new, from `ui/wall.js`), `ui/editor.js`, `views/floorplan.js`, `views/overview.js`, `site.js`, `status.js` (missing-entity check), `adapters/mock.js` (mock snapshots), `i18n/*.json`, `docs/configuration.md`.
 - **Done when:** browser tests cover placing a camera, the wedge on motion, opening and stepping in the camera window with mock snapshots, stills in light mode, and the doorbell window unchanged.
 
-### H5: Power per room. Status: todo. Size: M. Depends: Q3
+### H5: Power per room. Status: done (v1.1.0-beta.1). Size: M. Depends: Q3
 - **Why:** HA 2026.2 added a power distribution card [R2], and "energy nerd" dashboards are a popular style [R25].
 - **What:**
   - An **Energy view** toggle on the floor plan tints rooms by the summed power of the power sensors in their area, with watts on each room.
@@ -364,7 +365,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
   - Uses device-class power sensors found through areas; double counting is avoided by skipping sensors whose device also has a parent power sensor.
 - **Done when:** a mock with per-room power sensors renders the tint and the top list; the toggle is remembered per screen.
 
-### H6: Climate overlays. Status: todo. Size: S
+### H6: Climate overlays. Status: done (v1.1.0-beta.1). Size: S
 - **What:** The floor plan tint switches between temperature (today), humidity and CO₂ where sensors exist, from a small control on the plan. Thresholds follow common comfort ranges and can be set in site.json.
 
 ### E1: Solar forecast beside the flow. Status: todo. Size: S

@@ -2,7 +2,7 @@
 
 ## 1.1.0-beta.1
 
-**A beta of 1.1, published as a pre-release beside 1.0.0.** Music in the room, wall screens with profiles and a screensaver, and the closed summer house. Try it on a test dashboard first; 1.0.x stays the release for everyday use. Report what does not work with **?** in the dashboard.
+**A beta of 1.1, published as a pre-release beside 1.0.0.** Light and warmth you can see, pictures and floor plans that are quicker to make, music in the room, wall screens with profiles and a screensaver, and the closed summer house. Try it on a test dashboard first; 1.0.x stays the release for everyday use. Report what does not work with **?** in the dashboard.
 
 - **Speakers and TVs in their rooms** (MU1): every media player in a linked room's Home Assistant area shows on the floor plan by itself, in the corner farthest from the lamps. A room pulses softly in the album art's colour while it plays, and a TV that is on glows. Light mode keeps them still. Placement mode lists them folded and never counts an unplaced one as missing. `"music": { "enabled": false }` turns it all off
 - **Now playing in the room panel** (MU2): artwork, title and artist, previous, play/pause and next, volume and mute, the source and a short list of favourites, only the controls each player supports
@@ -13,6 +13,15 @@
 - **Warm up before arrival** (F2): pick when you arrive, and the card works out from the house's own history when heating has to start, then sets a date and time helper that an automation acts on
 - **The electricity price now at the grid** (E4): the grid's label on the picture says what electricity costs right now, "Buying 2.7 kW · 42 öre", green under 50 öre, yellow from 50 to 100 and red above. The levels can be changed with `energy.price.levels`; see *Electricity price* in [docs/configuration.md](docs/configuration.md#electricity-price)
 - **The house as screensaver** (W1): in kiosk mode after a while without touch, the overview full screen with a big clock, the outdoor temperature, the next calendar event, warnings and what is playing. A touch goes back; the night dim takes over at night. Turn it on in the guide's Wall screen step. A photo-frame mode comes later
+- **Light that fills its room** (LV1): on the floor plan a lamp's light stops at the walls and a lit room shows its picture at full strength, with an arc for the brightness. By day the overview marks lit lamps and windows clearly
+- **Warm and cold as a scale** (LV2, H6): rooms go from blue to red by how far they are from their target, with a legend. Switch the floor plan to humidity, CO₂ or power where there are sensors. Each building on the overview shows its temperature, and **Heat** colours them
+- **A calmer energy flow** (LV3, H5): each number once, a ring round the house that grows with its use, a battery gauge, lines from the grid in the price's colour, and what uses the most right now in the energy card
+- **Sunlight through the windows** (LV4): patches of sun move over the floor plan through the day, once windows and north are set
+- **Replay the day** (RP1): the last 24 hours again on the picture and the floor plans, from Home Assistant's history
+- **One board to draw on** (LV5): the overview picture stays open with its tools in a bar, windows and panels are dragged out and copied, and a preview shows the evening
+- **A lights-on picture** (LV6): an optional third picture lets the guide find windows and lamps, and gives the dashboard photographic light
+- **Floor plans with less drawing** (LV7): tap a room on the picture to find its walls, drag the quick start's rooms into place, or draw a plan on a grid in metres and save it as a picture for an image model
+- New in `site.json`, all optional: `overview.lit_image`, `overview.temperature`, `floorplans[].north`, `floorplans[].windows`, `comfort.humidity`, `comfort.co2`
 - Restart Home Assistant after updating (the goodnight action changed), then reload the dashboard
 
 ## 0.9.0

@@ -15,7 +15,7 @@ export function createMockAdapter(site) {
   const S = (entity_id, state, attributes = {}) =>
     ({ entity_id, state: String(state), attributes, last_changed: now(), last_updated: now() });
   const set = (id, state, attrs) => {
-    const prev = store.get(id);
+    const prev = store.live(id);
     store.update(S(id, state ?? prev?.state, { ...(prev?.attributes || {}), ...(attrs || {}) }));
   };
 
@@ -40,7 +40,7 @@ export function createMockAdapter(site) {
     const day = (t - rise) / (setT - rise);
     const elevation = up ? 25 * Math.sin(Math.PI * day) : -30 * Math.sin(Math.PI * Math.min(1, ((t - setT + (t < rise ? 864e5 : 0)) / (864e5 - (setT - rise)))));
     return S('sun.sun', up ? 'above_horizon' : 'below_horizon',
-      { next_rising: nextRise.toISOString(), next_setting: nextSet.toISOString(), elevation: +elevation.toFixed(1), friendly_name: 'Sun' });
+      { next_rising: nextRise.toISOString(), next_setting: nextSet.toISOString(), elevation: +elevation.toFixed(1), azimuth: +((180 + (t.getHours() + t.getMinutes() / 60 - 12) * 15 + 360) % 360).toFixed(1), friendly_name: 'Sun' });
   }
 
   // A typical Swedish winter day: night trough, morning and evening peaks, SEK/kWh.
@@ -87,11 +87,11 @@ export function createMockAdapter(site) {
   // every member, as Home Assistant lists it.
   function mediaCall(domain, service, data, ids) {
     const media = site.mock?.media ?? {};
-    const groupOf = (id) => store.get(id)?.attributes?.group_members ?? [id];
+    const groupOf = (id) => store.live(id)?.attributes?.group_members ?? [id];
     const setGroup = (members) => { for (const id of members) set(id, null, { group_members: members }); };
     const share = (from, to) => {
-      const a = store.get(from)?.attributes ?? {};
-      set(to, store.get(from)?.state, { media_title: a.media_title, media_artist: a.media_artist, entity_picture: a.entity_picture, media_content_type: a.media_content_type });
+      const a = store.live(from)?.attributes ?? {};
+      set(to, store.live(from)?.state, { media_title: a.media_title, media_artist: a.media_artist, entity_picture: a.entity_picture, media_content_type: a.media_content_type });
     };
     if (domain === 'music_assistant') {
       const from = data.source_player;
@@ -100,7 +100,7 @@ export function createMockAdapter(site) {
       return;
     }
     for (const id of ids) {
-      const s = store.get(id);
+      const s = store.live(id);
       if (!s) continue;
       const members = groupOf(id);
       const playState = (state) => { for (const x of members) set(x, state); };
@@ -256,13 +256,13 @@ export function createMockAdapter(site) {
   // what it can, surplus charges the battery and the rest is sold; in the evening the
   // battery helps out. The car charges around midday when there is a charger.
   function balance() {
-    const kW = (id) => { const s = store.get(id); const v = num(s?.state) ?? 0; return (s?.attributes?.unit_of_measurement || 'W').toLowerCase() === 'kw' ? v : v / 1000; };
+    const kW = (id) => { const s = store.live(id); const v = num(s?.state) ?? 0; return (s?.attributes?.unit_of_measurement || 'W').toLowerCase() === 'kw' ? v : v / 1000; };
     const prev = kW(E.load_power) || 2;
     const load = Math.min(3.4, Math.max(0.9, prev + (rnd() - 0.5) * 0.3));
     const pv = E.pv_power ? kW(E.pv_power) : 0;
     const h = demoMode === 'day' ? 12 : new Date().getHours();
     const car = E.charger_power && h >= 10 && h < 15 ? 3.7 : 0;
-    let soc = num(store.get(E.battery_soc)?.state) ?? 64;
+    let soc = num(store.live(E.battery_soc)?.state) ?? 64;
     let bat = 0; // above zero: discharging into the house
     const surplus = pv - load - car;
     if (E.battery_power) {
@@ -295,21 +295,21 @@ export function createMockAdapter(site) {
     if (E.price?.entity) {
       const nowMs = Date.now();
       const slot = priceDays[0].find((x) => Date.parse(x.start) <= nowMs && nowMs < Date.parse(x.end));
-      if (slot && store.get(E.price.entity)?.state !== String(slot.value)) set(E.price.entity, slot.value);
+      if (slot && store.live(E.price.entity)?.state !== String(slot.value)) set(E.price.entity, slot.value);
     }
     if (E.energy_today) {
-      const kwh = num(store.get(E.energy_today)?.state) ?? 0;
-      const w = num(store.get(E.grid_power)?.state) ?? 1500;
+      const kwh = num(store.live(E.energy_today)?.state) ?? 0;
+      const w = num(store.live(E.grid_power)?.state) ?? 1500;
       const added = (w / 1000) * (4 / 3600);
       set(E.energy_today, (kwh + added).toFixed(3));
       if (E.cost_today) {
-        const price = num(store.get(E.price?.entity)?.state) ?? 1;
-        set(E.cost_today, ((num(store.get(E.cost_today)?.state) ?? 0) + added * price).toFixed(3));
+        const price = num(store.live(E.price?.entity)?.state) ?? 1;
+        set(E.cost_today, ((num(store.live(E.cost_today)?.state) ?? 0) + added * price).toFixed(3));
       }
     }
     for (const room of site.index.rooms.values()) {
       if (!room.climate) continue;
-      const s = store.get(room.climate);
+      const s = store.live(room.climate);
       const a = s.attributes;
       let cur = a.current_temperature;
       const target = s.state === 'off' ? 12 : a.temperature;
@@ -342,7 +342,7 @@ export function createMockAdapter(site) {
       const ids = [].concat(data.entity_id ?? []);
       if (domain === 'light' || domain === 'homeassistant' || domain === 'switch') {
         for (const id of ids) {
-          const s = store.get(id);
+          const s = store.live(id);
           if (!s) continue;
           const turnOn = service === 'turn_on' || (service === 'toggle' && s.state !== 'on');
           let b = data.brightness ?? (data.brightness_pct != null ? Math.round(data.brightness_pct * 2.55) : null);
@@ -352,14 +352,14 @@ export function createMockAdapter(site) {
       } else if (domain === 'cover') {
         for (const id of ids) {
           const pos = service === 'open_cover' ? 100 : service === 'close_cover' ? 0
-            : service === 'set_cover_position' ? data.position : num(store.get(id)?.attributes?.current_position);
+            : service === 'set_cover_position' ? data.position : num(store.live(id)?.attributes?.current_position);
           if (pos == null) continue;
           set(id, pos > 0 ? 'open' : 'closed', { current_position: pos });
         }
       } else if (domain === 'climate') {
         for (const id of ids) {
           if (service === 'set_temperature') set(id, null, { temperature: data.temperature });
-          if (service === 'set_preset_mode') set(id, null, { preset_mode: data.preset_mode, temperature: { Comfort: 21, Eco: 18, Frost: 8 }[data.preset_mode] ?? store.get(id)?.attributes?.temperature });
+          if (service === 'set_preset_mode') set(id, null, { preset_mode: data.preset_mode, temperature: { Comfort: 21, Eco: 18, Frost: 8 }[data.preset_mode] ?? store.live(id)?.attributes?.temperature });
           if (service === 'set_hvac_mode') set(id, data.hvac_mode, { hvac_action: data.hvac_mode === 'off' ? 'off' : 'idle' });
         }
         tick();
@@ -374,10 +374,10 @@ export function createMockAdapter(site) {
         set(id, new Date(Date.now() + ms).toISOString(), { ...attrs, minutes: data.minutes ?? 5 });
         goodnightTimer = setTimeout(() => {
           set(id, 'unknown', { ...attrs, minutes: null });
-          for (const l of [].concat(data.entity_id ?? [])) if (store.get(l)) set(l, 'off', { brightness: null });
+          for (const l of [].concat(data.entity_id ?? [])) if (store.live(l)) set(l, 'off', { brightness: null });
         }, ms);
       } else if (domain === 'input_boolean') {
-        for (const id of ids) { const st = store.get(id)?.state; set(id, service === 'turn_on' || (service === 'toggle' && st !== 'on') ? 'on' : 'off'); }
+        for (const id of ids) { const st = store.live(id)?.state; set(id, service === 'turn_on' || (service === 'toggle' && st !== 'on') ? 'on' : 'off'); }
       } else if (domain === 'input_datetime' && service === 'set_datetime') {
         for (const id of ids) set(id, data.datetime);
       } else if (domain === 'media_player' || (domain === 'music_assistant' && service === 'transfer_queue')) {
@@ -462,8 +462,42 @@ export function createMockAdapter(site) {
       return { title: 'Favorites', children: favs.map((title, i) => ({ title, media_content_id: `fav:${i}`, media_content_type: 'music', can_play: true, can_expand: false })) };
     },
 
+    // Stockholm: only for where the sun stands when the day is replayed.
+    location: () => [59.33, 18.07],
+
+    // A day behind the test data: lights on in the morning and the evening, the rooms cooler
+    // at night, sun at midday, the battery helping in the evening. Same shape as history.js.
+    async states(ids, hours) {
+      const end = Date.now();
+      const out = {};
+      ids.forEach((id, n) => {
+        const s = store.live(id);
+        if (!s) return;
+        const [kind] = id.split('.');
+        out[id] = Array.from({ length: hours * 4 }, (_, i) => {
+          const ms = end - (hours * 4 - i) * 15 * 60e3;
+          const d = new Date(ms), h = d.getHours() + d.getMinutes() / 60;
+          const evening = h > 16 + (n % 5) * 0.4 && h < 21.5 + (n % 4) * 0.5, morning = h > 6 + (n % 3) * 0.5 && h < 8.2;
+          const sun = Math.max(0, Math.sin(((h - 7.5) / 8.3) * Math.PI)) * (h > 7.5 && h < 15.8 ? 1 : 0);
+          const cool = -1.4 * Math.max(0, Math.cos(((h - 4) / 24) * Math.PI * 2));
+          const load = 0.7 + (morning ? 1.2 : 0) + (evening ? 1.8 : 0), pv = 5.5 * sun, car = E.charger_power && h >= 10 && h < 13 ? 3.7 : 0;
+          const bat = E.battery_power ? (evening ? Math.min(load, 1.5) : -Math.min(2.5, Math.max(0, pv - load - car))) : 0;
+          const watts = { [E.load_power]: load, [E.pv_power]: pv, [E.battery_power]: bat, [E.charger_power]: car, [E.grid_power]: load + car - pv - bat };
+          const at = (state, attributes = s.attributes) => ({ t: ms, state: String(state), attributes });
+          if (kind === 'light' || kind === 'switch') return at(evening || morning ? 'on' : 'off', { ...s.attributes, brightness: evening || morning ? s.attributes.brightness ?? 200 : null });
+          if (kind === 'climate') return at(s.state, { ...s.attributes, current_temperature: +((s.attributes.temperature ?? 21) - 0.2 + cool).toFixed(1), hvac_action: cool < -0.8 ? 'heating' : 'idle' });
+          if (id === E.battery_soc) return at(Math.round(40 + 45 * Math.max(0, Math.sin(((h - 9) / 24) * Math.PI * 2))));
+          if (id in watts) return at(+(watts[id] * (/^kw$/i.test(s.attributes.unit_of_measurement ?? '') ? 1 : 1000)).toFixed(2));
+          if (s.attributes.device_class === 'temperature') return at(+(num(s.state) + cool).toFixed(1));
+          if (s.attributes.device_class === 'power') return at(Math.round((num(s.state) ?? 0) * (evening || morning ? 1.3 : 0.3)));
+          return at(s.state);
+        });
+      });
+      return out;
+    },
+
     async history(entityId, hours = 24) {
-      const s = store.get(entityId);
+      const s = store.live(entityId);
       const base = entityId.startsWith('climate.') ? s?.attributes?.temperature ?? 21 : num(s?.state) ?? 21;
       const end = Date.now();
       return Array.from({ length: hours * 4 + 1 }, (_, i) => {

@@ -66,12 +66,26 @@ Optional for an apartment: without it the dashboard opens on the floor plan. **R
 4. **Draw a panel area** for every group of solar panels, and set the peak output in kW. The panels glow green while producing, stronger as output approaches the peak.
 5. **Draw a window** and pick the room behind it, to have it light up when a light in that room is on. Needs a floor plan with rooms first.
 
+**Draw on the picture → Open the picture** does all of it in one place, without a window to open and close for each thing. Pick a tool (building, solar panel, window, lamp, energy) and drag a rectangle, or tap for a lamp or an energy point. Then drag the corners into place: a window seen at an angle is not a rectangle. **Another like this** puts a copy beside the one you just drew, with the same room. **+** zooms in, and **Show the evening** shows the picture as it will look with every lamp on. **Cancel** leaves everything as it was.
+
+**A picture with the lights on** (optional) saves most of the drawing. Make it from the evening picture with the *lights-on prompt* in the guide, in the same size, and upload it as **Lights-on picture**. Then:
+
+- **Find windows and lamps** compares the two and goes through what it found one at a time: pick the room or the light and press **Add**, or **Skip**. Reflections and light on the ground can be suggested too; skip those. It happens in your browser, nothing is sent anywhere.
+- In the evening the light on the dashboard is the picture's own: where a lamp is on, the lit picture shows through. Coloured lamps are still drawn, and so is all light in light mode.
+
 ### Floor plans
 
 1. **Upload floor plan picture.** One per building or storey.
 2. **Draw a room** for every room: click the corners, pick its Home Assistant area in the bar, **Done**.
+   **Draw the rooms on the picture** is faster: tap inside a room and its walls are found, or drag a rectangle over it. Corners snap to the walls in the picture and to the other rooms. An open plan, where no walls close around the spot, has to be dragged.
 3. **Pick the room's Home Assistant area.** The room takes the area's name and its lights, thermostat and temperature sensor. The lights are set out in the middle of the room; move them to their real spots in placement mode. Rooms already named like an area can be linked all at once with **Link rooms and floors with the same name**. Without areas, type the room's name instead and place everything by hand.
 4. **Pick the building on the overview picture** that opens the plan. Tapping that building lifts its roof and shows the plan. The same link can be set under **Overview picture**, where each building says which plan it opens. With a single building and a single plan they are linked by themselves.
+
+**From the quick start:** upload a picture and open **Draw the rooms on the picture**. The rooms lie on it as tiles: drag each one to where it is and its corners to the walls, or into the right room and press **Follow the walls**. Lamps come along.
+
+**No drawing at all?** **Draw a floor plan** gives you a grid where one square is a metre: drag a rectangle for each room, and the next one from its corner. The size is shown as you drag. The plan works as it is. To get a picture, press **Save as a picture**, give it to an image model with the prompt beside the button, and upload the result; the rooms stay where they are.
+
+**Sunlight:** with the **Window** tool, drag along the wall where each window is, and set **North** (degrees clockwise from the top of the picture: 0 is up, 90 is right). When the sun shines, patches of light move over the floor through the day.
 
 **Edit shape** next to a room (and next to a building under **Overview picture**) opens it on the picture to adjust:
 - drag a corner to move it; drag the small dot in the middle of an edge to add a corner there; press and hold a corner, or right-click it, to remove it (a shape keeps at least three);
@@ -201,6 +215,18 @@ Photorealistic top-down architectural render of this exact floor plan, seen stra
 above with the roof removed. Match the walls, rooms and doors exactly. Furniture placed
 sensibly in each room. Soft light. Crop exactly to the outer walls. No text or labels.
 ```
+
+## What the colours and the light mean
+
+- **Light fills its room.** A room with a lamp on shows its part of the floor plan at full strength, up to its walls, and dark rooms stay dimmed. The arc round a lamp is its brightness. By day, lit lamps on the overview have a ring and lit windows an outline.
+- **Warm and cold.** A room is blue when it is colder than its thermostat asks for and orange to red when it is warmer, stronger the further off; at the right temperature it has no colour. A room without a thermostat is compared with the comfortable range. A room being heated right now glows softly.
+- **Temp, Humidity, CO₂ and Power** in the picture's corner change what the colours show. They appear when rooms have such sensors in their Home Assistant area. Power adds up the power sensors in the room, and the energy card lists what uses the most right now.
+- **On the overview** each building has its average temperature at its top, with a flame while it is heating, and the number of lamps on when no windows are drawn on it. **Heat** colours the buildings like the rooms.
+- **Energy.** The ring round the house grows with what it uses, in the colours of where the power comes from. The battery's label shows how full it is. Lines from the grid take the colour of the electricity price now.
+
+## Replay the day
+
+**Replay the day** in the picture's corner shows the last 24 hours again: lamps, doors, heating, the energy flow and the sun. Drag the slider or let it play. Nothing can be switched while the past is shown; **Back to now** ends it, and so does an alarm. It reads Home Assistant's own history, so an entity left out of the recorder stays as it is now. Music is not replayed, and guest screens and cards do not have the button.
 
 ## Evening
 

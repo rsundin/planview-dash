@@ -47,11 +47,12 @@ Then **Settings → Devices & services → Add integration → PlanView Dash**, 
 | --- | --- |
 | Overview picture | Day and evening picture of the property; lights, lit windows and solar panels drawn live on it |
 | Lift the roof | Tap a building to open its floor plan |
-| Floor plan | Rooms tinted by temperature, every lamp switchable in place, a flame where a room is heating |
+| Floor plan | Light that fills its room and stops at the walls, rooms coloured by temperature, humidity, CO₂ or power, sunlight through the windows, every lamp switchable in place, a flame where a room is heating |
 | Room panel | Thermostat with target, mode and presets (Comfort, Eco, Frost …), 24-hour temperature graph, dimmers, blinds and curtains, doors, windows and sensors |
 | Doors, windows, presence | Open doors and windows, unlocked locks and alarms marked on the floor plan and the building; rooms with someone in them outlined |
 | Warnings | Smoke, water leaks, a window open while heating, low batteries, devices not responding |
-| Energy flow | One line per flow, from the sun, battery or grid to the house, car, battery or grid, in the colour of the source, with the kilowatts on it, plus a plain sentence in the energy card |
+| Energy flow | One line per flow, from the sun, battery or grid to the house, car, battery or grid, in the colour of the source, a ring round the house that grows with its use, a battery gauge, plus a plain sentence in the energy card |
+| Replay the day | The last 24 hours again on the picture: lamps, doors, heating, energy and sun |
 | Dusk and weather | The day picture fades into the evening one as the sun sets; cloud, fog, rain and snow on the picture |
 | Cards | Weather, power now, energy today, hourly electricity price with the cheapest hours ahead, outdoor and indoor lights, scenes and scripts, heating per room |
 | Card for other dashboards | `custom:planview-dash-card` shows the overview, a floor plan or a room inside any Home Assistant dashboard, with the room panel, lamps and heating working in the card. See [the card](docs/setup.md#the-card) |

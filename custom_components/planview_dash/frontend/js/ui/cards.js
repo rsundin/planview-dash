@@ -1,6 +1,7 @@
 // Side column: outside, energy now, price today, lights and heat per room.
 // Every card is skipped when the site config has no entity for it.
 
+import { topUsers, wattText } from '../layers.js';
 import { el, sv, fmt, hhmm, num } from '../util.js';
 import { isOn, noReading, zoneLevel, kw, priceSlots, priceSlotsTomorrow, slotAt, cheapestWindow, dayBounds, nordpoolSlots, roomTemp, climate, heating, comfort, fahrenheit } from '../entities.js';
 import { areaOf, areaName } from '../areas.js';
@@ -54,6 +55,13 @@ function energyCard({ site, store }) {
   const says = el('p', { class: 'energy-says' });
   const list = el('ul', { class: 'meters' });
   const today = el('dl', { class: 'facts' });
+  const top = el('ol', { class: 'top-users' });
+  const topBox = el('div', { class: 'top-users-box' }, el('h3', { class: 'eyebrow' }, t('cards.topUsers')), top);
+  store.watch((site.index.power ?? []).map((x) => x.id), () => {
+    const list = topUsers(store, site);
+    topBox.hidden = !list.length;
+    top.replaceChildren(...list.map((x) => el('li', {}, el('span', {}, x.name), el('span', { class: 'mono' }, wattText(x.kw, site.locale)))));
+  });
   const ids = rows.map(([, id]) => id).concat(E.energy_today, E.pv_energy_today, E.cost_today, E.savings_today, E.battery_soc);
   store.watch(ids, () => {
     const p = readPower(store, E);
@@ -79,7 +87,7 @@ function energyCard({ site, store }) {
     if (E.cost_today) facts.push(fact(t('cards.costToday'), `${fmt(num(store.get(E.cost_today)?.state), 2, site.locale)} ${site.currency}`));
     today.replaceChildren(...facts);
   });
-  return card(t('cards.energyNow'), says, list, today);
+  return card(t('cards.energyNow'), says, list, topBox, today);
 }
 
 function priceCard({ site, store, adapter }) {

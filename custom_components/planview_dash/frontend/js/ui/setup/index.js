@@ -17,7 +17,8 @@
 //
 // This file holds the guide's frame: the dialog, the step list, undo and redo, save and
 // close. Each step is a module beside it that gets one shared context object (see `ctx`
-// below); helpers.js, draw.js and quick.js add what several steps use.
+// below); helpers.js, draw.js and quick.js add what several steps use,
+// and board.js is the drawing board the overview picture and the floor plans open.
 
 import { el, createHistory, undoKey } from '../../util.js';
 import { t } from '../../i18n.js';
@@ -27,6 +28,8 @@ import { noAreas } from '../../areas.js';
 import { createHelpers } from './helpers.js';
 import { createDrawing } from './draw.js';
 import { createQuickStart } from './quick.js';
+import { createOverviewBoard } from './overviewboard.js';
+import { createRoomBoard } from './roomboard.js';
 import { basicsStep } from './basics.js';
 import { overviewStep } from './overview.js';
 import { plansStep } from './plans.js';
@@ -173,6 +176,7 @@ export function createSetup({ site, store, saveSite, uploadFile, reload, openPla
   Object.assign(ctx, createHelpers(ctx));
   Object.assign(ctx, createDrawing(ctx));
   Object.assign(ctx, createQuickStart(ctx));
+  Object.assign(ctx, createOverviewBoard(ctx), createRoomBoard(ctx));
   const views = {
     basics: basicsStep(ctx),
     overview: overviewStep(ctx),

@@ -34,6 +34,10 @@ import { createClosedChip } from './ui/closed.js';
 import { createMusic } from './views/music.js';
 import { musicOn } from './media.js';
 import { createPlayingChip } from './ui/playing.js';
+import { assignLayers, createLayerChoice } from './layers.js';
+import { createLayerControl } from './views/layers.js';
+import { createReplay } from './replay.js';
+import { createReplayBar } from './ui/replay.js';
 
 // The online demo sets data-demo on <body> (see .github/workflows/pages.yml).
 // Text size is a choice for the screen, not for one dashboard: one key for the whole device.
@@ -143,7 +147,8 @@ export async function start(opts) {
   const store = new Store();
   // A call Home Assistant refuses is said on the screen and announced (calls.js).
   // A guest screen leaves locks, alarms, garage doors and gates alone (screens.js).
-  adapter = guardCalls(adapter, { store, site, say: (text) => toast(text, true), allow: guest ? (d, s, data) => guestMayCall(d, s, data, store) : null });
+  adapter = guardCalls(adapter, { store, site, say: (text) => toast(text, true), allow: guest ? (d, s, data) => guestMayCall(d, s, data, store) : null,
+    hold: () => (store.past ? t('replay.blocked') : null) });
   run.adapter = adapter; // read by the browser tests
 
   // ---- header
@@ -241,7 +246,12 @@ export async function start(opts) {
     : t('app.hintPlan')));
   // The music view on the floor plans (views/music.js); not in placement mode.
   const music = !editing && musicOn(site) ? createMusic({ site, store, adapter }) : null;
-  const stageWrap = el('div', { class: 'stage-wrap' }, stage, backBtn, music?.toggle, music?.bar, hint);
+  // What the rooms' colours mean (views/layers.js); placement mode shows temperature.
+  const layerChoice = editing ? null : createLayerChoice(site);
+  let layerControl = null; // made once the sensors are known
+  const corner = el('div', { class: 'stage-corner' });
+  const stageBox = el('div', { class: 'stage-box' }, stage, corner);
+  const stageWrap = el('div', { class: 'stage-wrap' }, stageBox, backBtn, music?.toggle, music?.bar, hint);
   if (!site.overview) stage.classList.add('no-ov');
   const panel = createPanel({ site, store, adapter, musicExtra: music ? (room) => music.panelExtra(room) : null });
   const side = el('div');
@@ -292,6 +302,8 @@ export async function start(opts) {
   site.autoPlaced = new Set(autoPlace(site, site.areas, store));
   // Doors, windows, locks, presence and alarms per room, from the room's area and site.json.
   assignSensors(site, store);
+  // Humidity, carbon dioxide and power per room, from the same places (layers.js).
+  assignLayers(site, store);
   // Speakers and TVs: placed ones, and the rest of each linked room's area (media.js).
   for (const id of assignMedia(site, store)) site.autoPlaced.add(id);
   // Rooms this screen does not show (screens.js).
@@ -300,6 +312,12 @@ export async function start(opts) {
   site.index.humidity = site.closed_house ? humidityRooms(site, store).map((x) => x.id) : [];
   lightsMenu?.refresh(); // the area lights are known now
   playingChip?.refresh(); // and the speakers
+
+  // The last 24 hours again (replay.js): not on a card, a guest's screen or in placement mode.
+  const replay = !embed && !guest && !editing && adapter.states && (site.overview || site.floorplans.length)
+    ? createReplay({ site, store, adapter, signal: run.signal }) : null;
+  const replayBar = replay ? createReplayBar({ site, replay, say: (text) => toast(text, true), signal: run.signal }) : null;
+  run.replay = replay; // read by the browser tests
 
   // ---- views
   let view = null;
@@ -311,6 +329,9 @@ export async function start(opts) {
   const overview = site.overview
     ? createOverview({ site, store, adapter, onOpenBuilding: (b) => (b.floorplan ? showPlan(b.floorplan) : panel.open(site.index.rooms.get(`building:${b.id}`))) })
     : null;
+  if (layerChoice) layerControl = createLayerControl({ site, choice: layerChoice, onHeat: (on) => overview?.setHeat(on) });
+  corner.append(...[layerControl?.el, replayBar?.start].filter(Boolean));
+  if (replayBar) stageBox.append(replayBar.bar);
   if (overview) { zoom.layer.append(overview.el); editor?.attach(overview.svg, { label: t('app.editorOverview') }); }
 
   // Wall screen / tablet in landscape: the image fills the stage instead of letterboxing.
@@ -326,7 +347,7 @@ export async function start(opts) {
     if (plans.has(planId)) return plans.get(planId);
     const plan = planById.get(planId);
     if (!plan) return null;
-    const fp = createFloorplan({ site, plan, store, adapter, music, onRoom: (room) => { panel.open(room); fp.select(room.id); } });
+    const fp = createFloorplan({ site, plan, store, adapter, music, layers: layerChoice, onRoom: (room) => { panel.open(room); fp.select(room.id); } });
     plans.set(plan.id, fp);
     zoom.layer.append(fp.el);
     editor?.attach(fp.svg, { label: t('app.editorPlan', { name: plan.name, unit: plan.unit || 'mm' }), round: plan.unit === 'px' ? 1 : 10, plan });
@@ -346,7 +367,8 @@ export async function start(opts) {
   const actions = {
     missing: openEdit && !editing ? el('button', { class: 'chip alert-action', type: 'button', onclick: () => { storage.set(missingFilterKey(site.id), true); openEdit(); } }, t('warn.missingShow')) : null,
   };
-  store.watch([...warningIds(site), ...configEntities(site.raw).map((e) => e.id)], () => {
+  const showWarnings = () => {
+    if (store.past) return; // warnings are about now, also while the past is shown
     const list = warnings(site, store, nameOf);
     const key = JSON.stringify(list.map((w) => [w.level, w.text, w.items]));
     if (key === shownWarnings) return;
@@ -359,7 +381,9 @@ export async function start(opts) {
         el('ul', {}, w.items.map((i) => el('li', {}, i))),
         actions[w.action] ?? null)
       : el('button', { class: 'alert', type: 'button', 'data-level': w.level, onclick: () => w.room && openRoom(w.room) }, w.text))));
-  });
+  };
+  store.watch([...warningIds(site), ...configEntities(site.raw).map((e) => e.id)], showWarnings);
+  replay?.onChange(() => { if (!replay.on) { showWarnings(); applyNight(); } });
   if (editor) {
     document.querySelectorAll('.editor').forEach((n) => n.remove());
     document.body.append(editor.el);
@@ -382,6 +406,7 @@ export async function start(opts) {
     stage.dataset.view = id;
     // The Music switch shows on a plan with speakers in its rooms.
     music?.show(id.startsWith('plan:') && !!plans.get(id.slice(5))?.hasMusic);
+    if (id === 'overview') layerControl?.overview(overview.hasHeat); else layerControl?.plan(plans.get(id.slice(5))?.layers ?? []);
   }
 
   // A card set to one floor plan or room stays on that plan: no way back to the overview.
@@ -441,7 +466,8 @@ export async function start(opts) {
     return Math.min(1, Math.max(0, (3 - elev) / 9));
   };
   const applyNight = () => {
-    const level = nightMode === 'auto' ? duskLevel() : nightMode === 'night' ? 1 : 0;
+    // A replayed day has its own evening, whatever the button says about now.
+    const level = nightMode === 'auto' || store.past ? duskLevel() : nightMode === 'night' ? 1 : 0;
     const auto = duskLevel() >= 0.5;
     const night = level >= 0.5;
     overview?.setDusk(level);
@@ -522,6 +548,7 @@ export async function start(opts) {
 
   // Wall screens: the doorbell camera, and back to the start view (dimmed at night) when idle.
   const home = () => {
+    replay?.stop();
     settings.el.hidden = true;
     report.close();
     panel.close();
@@ -531,6 +558,7 @@ export async function start(opts) {
   // The house as screensaver (ui/ambient.js): the overview full screen, filling it.
   const ambientView = (on) => {
     if (on) {
+      replay?.stop();
       settings.el.hidden = true;
       report.close();
       panel.close();

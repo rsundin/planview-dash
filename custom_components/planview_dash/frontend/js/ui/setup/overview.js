@@ -17,10 +17,13 @@ No text, no watermark, no people, no vehicles.`;
 const PROMPT_NIGHT = `Edit this exact image. Keep the camera angle, framing, image size and every building, roof, window, solar panel, tree and path exactly where they are; change nothing but the light. Change the time of day to blue hour shortly after sunset: deep blue sky glow, cool ambient light, soft shadows, buildings still clearly readable.
 All lights are OFF: no lit windows, no outdoor lamps, no glow anywhere.
 Photorealistic. No text, no people.`;
+const PROMPT_LIT = `Edit this exact image. Keep the camera angle, framing, image size, time of day and every building, roof, window, solar panel, tree and path exactly where they are; change nothing but the lamps.
+Turn ON every lamp: every window is lit from inside with warm light, and every outdoor lamp on walls, posts, paths and the terrace is on, with natural light falling on the walls and the ground around it. Do not add lamps where there are none.
+Photorealistic. No text, no people.`;
 const GUIDE_URL = 'https://github.com/rsundin/planview-dash/blob/main/docs/overview-picture.md';
 
 export function overviewStep(ctx) {
-  const { cfg, areas, status, changed, render, picture, field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, rooms, freeAreas, areaPick, drawButton, shapeButton } = ctx;
+  const { cfg, areas, status, changed, render, picture, field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, rooms, freeAreas, areaPick, drawButton, shapeButton, openOverviewBoard, suggest, prompt } = ctx;
   function overview() {
     const ov = cfg.overview;
     const out = [intro(ov ? 'setup.overviewIntro' : 'setup.overviewIntroApartment')];
@@ -39,6 +42,7 @@ export function overviewStep(ctx) {
             delete cfg.overview.energy_points;
             delete cfg.overview.solar;
             delete cfg.overview.night_image;
+            delete cfg.overview.lit_image;
           }
           if (cfg.overview.night_image) status.textContent = t('setup.checkNight');
           render();
@@ -53,9 +57,24 @@ export function overviewStep(ctx) {
           await upload(file, name);
           ov.night_image = name;
           render();
-        }, ov.night_image ? () => { delete ov.night_image; changed(); render(); } : null, t('setup.nightHelp')) : null)));
+        }, ov.night_image ? () => { delete ov.night_image; changed(); render(); } : null, t('setup.nightHelp')) : null,
+        ov?.night_image ? pictureSlot(t('setup.litPicture'), ov.lit_image, async (file) => {
+          const size = await imageSize(file);
+          if (size[0] !== ov.size[0] || size[1] !== ov.size[1]) {
+            status.textContent = t('setup.litSizeMismatch', { w: ov.size[0], h: ov.size[1], w2: size[0], h2: size[1] });
+            return;
+          }
+          const name = `overview_lit.${ext(file)}`;
+          await upload(file, name);
+          ov.lit_image = name;
+          render();
+        }, ov.lit_image ? () => { delete ov.lit_image; changed(); render(); } : null, t('setup.litHelp')) : null)));
     out.push(noDroneGuide(!ov?.image || isExample(ov.image)));
     if (!ov?.image) return out;
+    out.push(section(t('board.title'), el('p', { class: 'muted small' }, t('board.intro')),
+      el('div', { class: 'row' },
+        el('button', { class: 'chip chip-primary', type: 'button', onclick: () => openOverviewBoard() }, t('board.open')),
+        ov.lit_image ? el('button', { class: 'chip', type: 'button', onclick: () => suggest(status) }, t('board.suggest')) : null)));
     out.push(section(t('setup.removeOverview'), el('p', { class: 'muted small' }, t('setup.removeOverviewHelp')),
       el('button', { class: 'chip chip-danger', type: 'button', onclick: () => { delete cfg.overview; changed(); ctx.step = 'plans'; render(); } }, t('setup.removeOverview'))));
 
@@ -131,15 +150,6 @@ export function overviewStep(ctx) {
 
   // No drone: make the pictures from a 3D map screenshot and an image model.
   function noDroneGuide(open) {
-    const prompt = (title, text) => {
-      const copy = el('button', { class: 'chip', type: 'button' }, t('editor.copy'));
-      copy.addEventListener('click', () => navigator.clipboard?.writeText(text)
-        .then(() => { status.textContent = t('editor.copied'); })
-        .catch(() => { status.textContent = t('setup.copyManual'); }));
-      return el('div', { class: 'setup-prompt' },
-        el('div', { class: 'row-between' }, el('strong', {}, title), copy),
-        el('pre', {}, text));
-    };
     return el('details', { class: 'setup-section setup-guide', open },
       el('summary', { class: 'eyebrow' }, t('setup.noDrone')),
       el('p', { class: 'muted small' }, t('setup.noDroneIntro')),
@@ -148,9 +158,11 @@ export function overviewStep(ctx) {
         el('li', {}, t('setup.noDrone2')),
         el('li', {}, t('setup.noDrone3')),
         el('li', {}, t('setup.noDrone4')),
-        el('li', {}, t('setup.noDrone5'))),
+        el('li', {}, t('setup.noDrone5')),
+        el('li', {}, t('setup.noDrone6'))),
       prompt(t('setup.promptDay'), PROMPT_DAY),
       prompt(t('setup.promptNight'), PROMPT_NIGHT),
+      prompt(t('setup.promptLit'), PROMPT_LIT),
       el('p', { class: 'muted small' }, t('setup.noDroneNote'), ' ',
         el('a', { href: GUIDE_URL, target: '_blank', rel: 'noopener' }, t('setup.noDroneMore'))));
   }

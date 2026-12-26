@@ -239,6 +239,10 @@ def validate_site(data) -> str | None:
         return "goodnight.minutes should be a number from 0 to 120"
     if "then" in night and not (isinstance(night["then"], str) and night["then"].startswith("script.")):
         return "goodnight.then should be a script entity id"
+    for key in ("humidity", "co2"):
+        limits = data.get("comfort", {}).get(key)
+        if limits is not None and not (_is_point(limits) and limits[0] < limits[1]):
+            return f"comfort.{key} should be two numbers, the lower first"
     for key in ("climates", "scenes"):
         problem = _list_of_objects(data.get(key, []), key)
         if problem:
@@ -256,6 +260,15 @@ def validate_site(data) -> str | None:
             _is_number(image["dim"]) and 0 <= image["dim"] <= 0.8
         ):
             return f"{where}.image.dim should be a number from 0 to 0.8"
+        if "north" in plan and not (_is_number(plan["north"]) and 0 <= plan["north"] <= 360):
+            return f"{where}.north should be a number from 0 to 360"
+        problem = _list_of_objects(plan.get("windows", []), f"{where}.windows")
+        if problem:
+            return problem
+        for k, window in enumerate(plan.get("windows", [])):
+            line = window.get("line")
+            if not isinstance(line, list) or len(line) != 2 or not all(_is_point(p) for p in line):
+                return f"{where}.windows[{k}].line should be two points"
         if "outline" in plan:
             problem = _polygon_problem(plan["outline"], f"{where}.outline")
             if problem:
@@ -291,6 +304,10 @@ def validate_site(data) -> str | None:
     overview = data.get("overview", {})
     if "size" in overview and not _is_point(overview["size"]):
         return "overview.size should be [width, height] in numbers"
+    if "lit_image" in overview and not isinstance(overview["lit_image"], str):
+        return "overview.lit_image should be text"
+    if "temperature" in overview and not isinstance(overview["temperature"], bool):
+        return "overview.temperature should be true or false"
     if "cameras" in overview:
         problem = _cameras_problem(overview["cameras"], "overview.cameras")
         if problem:

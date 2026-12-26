@@ -4,10 +4,11 @@
 import { el, centroid, bbox, inside } from '../../util.js';
 import { t } from '../../i18n.js';
 import { pictureDim, PICTURE_DIM } from '../../site.js';
+import { PROMPT_PLAN } from './roomboard.js';
 import { areaName, floorName, fillRoomFromArea, matchRoomsByName, fitTilesToPicture } from '../../areas.js';
 
 export function plansStep(ctx) {
-  const { cfg, store, areas, status, changed, render, picture, field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, freeAreas, areaPick, drawButton, shapeButton, quickStartSection } = ctx;
+  const { cfg, store, areas, status, changed, render, picture, field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, freeAreas, areaPick, drawButton, shapeButton, quickStartSection, openRoomBoard, drawPlan, savePicture, prompt } = ctx;
   function plans() {
     const out = [intro('setup.plansIntro')];
     if (cfg.floorplans.some((p) => isExample(p.image?.src ?? p.image))) out.push(exampleNote('setup.examplePlans'));
@@ -47,8 +48,12 @@ export function plansStep(ctx) {
           } }, t('setup.removePlan'))),
         src ? dimField(plan, el('img', { class: 'setup-plan-thumb', src, alt: plan.name, style: `--fp-dim: ${pictureDim(plan)}` })) : null,
         src ? null : el('div', { class: 'setup-field' },
-            el('p', { class: 'muted small' }, t(plan.layout === 'tiles' ? 'setup.planTiles' : 'setup.planNoPicture')),
+            el('p', { class: 'muted small' }, t(plan.layout === 'tiles' ? 'setup.planTiles' : plan.layout === 'drawn' ? 'board.planDrawn' : 'setup.planNoPicture')),
             el('div', { class: 'row' }, fileButton(t('setup.uploadPlanPicture'), (f) => addPlanPicture(plan, f).catch((e) => { status.textContent = e.message; })))),
+        src || plan.layout === 'drawn' ? el('div', { class: 'row' },
+          el('button', { class: 'chip chip-primary', type: 'button', onclick: () => openRoomBoard(pi) }, t(plan.layout === 'drawn' && !src ? 'board.editPlan' : 'board.roomsOnPicture')),
+          plan.layout === 'drawn' && !src ? el('button', { class: 'chip', type: 'button', onclick: () => savePicture(plan) }, t('board.savePicture')) : null) : null,
+        plan.layout === 'drawn' && !src ? el('details', { class: 'setup-guide' }, el('summary', { class: 'small' }, t('board.renderTitle')), el('p', { class: 'muted small' }, t('board.renderHelp')), prompt(t('board.promptPlan'), PROMPT_PLAN)) : null,
         (plan.rooms ?? []).some((r) => r.redraw) ? el('p', { class: 'setup-note' }, t('setup.redrawNote')) : null,
         el('h4', { class: 'setup-label' }, t('setup.rooms')),
         areas.list.length ? el('p', { class: 'muted small' }, t('setup.areasHelp')) : null,
@@ -98,7 +103,9 @@ export function plansStep(ctx) {
           if (lone.length === 1) lone[0].floorplan = id;
           render();
         } catch (e) { status.textContent = e.message; }
-      })));
+      }),
+      el('button', { class: 'chip', type: 'button', onclick: drawPlan }, t('board.drawPlan')),
+      el('p', { class: 'muted small' }, t('board.drawPlanHelp'))));
     return out;
   }
 
@@ -108,6 +115,14 @@ export function plansStep(ctx) {
     const size = await imageSize(file);
     const path = `plan_${plan.id}.${ext(file)}`;
     await upload(file, path);
+    // A plan drawn in metres keeps its rooms: the picture was made from it, cropped to the
+    // outer walls, so it lies over them.
+    if (plan.layout === 'drawn' && plan.rooms?.length) {
+      const b = bbox([plan.outline]);
+      plan.image = { src: path, bounds: [0, 0, b.w, b.h] };
+      render();
+      return;
+    }
     plan.image = { src: path, bounds: [0, 0, size[0], size[1]] };
     if ((plan.rooms ?? []).length) fitTilesToPicture(plan, size);
     else { plan.outline = [[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]]; delete plan.layout; }
