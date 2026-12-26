@@ -6,3 +6,6 @@
 # underneath); until it does, CI checks 2026.11 with tests/ha/check_newest.py.
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
+# habluetooth 10 dropped util.recover_adapter, which this plugin release patches in its
+# fixtures; every test errors without this pin. Drop it when requirements.txt moves up.
+habluetooth<10
