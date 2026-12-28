@@ -6,6 +6,8 @@
 //   Energy      power, energy, price and weather entities
 //   Buttons     scenes and scripts shown as buttons
 //   Wall screen doorbell camera, idle mode, light mode
+//   Screens     screen profiles: start view, guest mode, hidden rooms
+//   Closed house the summer house: closed state, frost and damp, warm up before arrival
 //   Lights      hands over to placement mode
 //   Backup      export and import as .zip, restore points (ui/backup.js; panel only)
 //
@@ -15,7 +17,8 @@
 //
 // This file holds the guide's frame: the dialog, the step list, undo and redo, save and
 // close. Each step is a module beside it that gets one shared context object (see `ctx`
-// below); helpers.js, draw.js and quick.js add what several steps use.
+// below); helpers.js, draw.js and quick.js add what several steps use,
+// and board.js is the drawing board the overview picture and the floor plans open.
 
 import { el, createHistory, undoKey } from '../../util.js';
 import { t } from '../../i18n.js';
@@ -25,6 +28,8 @@ import { noAreas } from '../../areas.js';
 import { createHelpers } from './helpers.js';
 import { createDrawing } from './draw.js';
 import { createQuickStart } from './quick.js';
+import { createOverviewBoard } from './overviewboard.js';
+import { createRoomBoard } from './roomboard.js';
 import { basicsStep } from './basics.js';
 import { overviewStep } from './overview.js';
 import { plansStep } from './plans.js';
@@ -32,8 +37,10 @@ import { energyStep } from './energy.js';
 import { buttonsStep } from './buttons.js';
 import { wallStep } from './wall.js';
 import { lightsStep } from './lights.js';
+import { screensStep } from './screens.js';
+import { houseStep } from './house.js';
 
-const STEPS = ['basics', 'overview', 'plans', 'energy', 'buttons', 'wall', 'lights', 'backup'];
+const STEPS = ['basics', 'overview', 'plans', 'energy', 'buttons', 'wall', 'screens', 'house', 'lights', 'backup'];
 
 export function createSetup({ site, store, saveSite, uploadFile, reload, openPlacement, openReport = null, backup = null, onClose = () => {} }) {
   const cfg = structuredClone(site.raw);
@@ -144,7 +151,7 @@ export function createSetup({ site, store, saveSite, uploadFile, reload, openPla
 
   function render() {
     // Without an overview picture (an apartment) that step is optional and comes after the plans.
-    const steps = (cfg.overview ? STEPS : ['basics', 'plans', 'overview', 'energy', 'buttons', 'wall', 'lights', 'backup'])
+    const steps = (cfg.overview ? STEPS : ['basics', 'plans', 'overview', 'energy', 'buttons', 'wall', 'screens', 'house', 'lights', 'backup'])
       .filter((s) => s !== 'backup' || backup);
     nav.replaceChildren(...steps.map((s, i) => el('button', {
       type: 'button', class: `setup-step${s === step ? ' is-active' : ''}`, 'aria-current': String(s === step),
@@ -169,6 +176,7 @@ export function createSetup({ site, store, saveSite, uploadFile, reload, openPla
   Object.assign(ctx, createHelpers(ctx));
   Object.assign(ctx, createDrawing(ctx));
   Object.assign(ctx, createQuickStart(ctx));
+  Object.assign(ctx, createOverviewBoard(ctx), createRoomBoard(ctx));
   const views = {
     basics: basicsStep(ctx),
     overview: overviewStep(ctx),
@@ -176,6 +184,8 @@ export function createSetup({ site, store, saveSite, uploadFile, reload, openPla
     energy: energyStep(ctx),
     buttons: buttonsStep(ctx),
     wall: wallStep(ctx),
+    screens: screensStep(ctx),
+    house: houseStep(ctx),
     lights: lightsStep(ctx),
     // export, import, restore points (ui/backup.js; panel only)
     backup: () => backupStep({ backup, locale: site.locale, status, reload, unsaved: () => dirty }),

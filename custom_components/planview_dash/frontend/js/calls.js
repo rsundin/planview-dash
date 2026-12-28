@@ -9,9 +9,16 @@
 import { t } from './i18n.js';
 import { isOn, nameOf } from './entities.js';
 
-export function guardCalls(adapter, { store, site, say }) {
+// `allow(domain, service, data)`, when given, decides which calls may go out at all (a
+// guest screen leaves locks and garage doors alone, screens.js): one it refuses does nothing.
+// `hold()` returns why nothing may be sent just now (the past is shown, replay.js), or null.
+export function guardCalls(adapter, { store, site, say, allow = null, hold = () => null }) {
   const guarded = Object.create(adapter);
   guarded.call = async (domain, service, data = {}, { onError } = {}) => {
+    if (allow && !allow(domain, service, data)) return false;
+    // Goodnight and the closed house are the house's own state, which is never replayed.
+    const why = domain === 'planview_dash' ? null : hold();
+    if (why) { say(why); return false; }
     // Toggle says on or off from the state before the call.
     const text = () => failText(domain, service, data, { store, site });
     const message = service === 'toggle' ? text() : null;

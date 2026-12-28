@@ -1,17 +1,20 @@
 // Side column: outside, energy now, price today, lights and heat per room.
 // Every card is skipped when the site config has no entity for it.
 
+import { topUsers, wattText } from '../layers.js';
 import { el, sv, fmt, hhmm, num } from '../util.js';
 import { isOn, noReading, zoneLevel, kw, priceSlots, priceSlotsTomorrow, slotAt, cheapestWindow, dayBounds, nordpoolSlots, roomTemp, climate, heating, comfort, fahrenheit } from '../entities.js';
 import { areaOf, areaName } from '../areas.js';
 import { t } from '../i18n.js';
 import { allLightsOn, allOnButton, allOffButton, goodnightOn, goodnightButton } from './lights.js';
 import { readPower, splitPower, powerSentence } from '../power.js';
+import { closedCard } from './closed.js';
 
 
-export function createSide({ site, store, adapter, openRoom }) {
-  const cards = [weatherCard, energyCard, priceCard, lightsCard, heatCard]
-    .map((f) => f({ site, store, adapter, openRoom }))
+export function createSide({ site, store, adapter, openRoom, admin = false }) {
+  // The closed house leads while it is closed (ui/closed.js); it is hidden otherwise.
+  const cards = [closedCard, weatherCard, energyCard, priceCard, lightsCard, heatCard]
+    .map((f) => f({ site, store, adapter, openRoom, admin }))
     .filter(Boolean);
   return el('div', { class: 'side' }, cards);
 }
@@ -52,6 +55,13 @@ function energyCard({ site, store }) {
   const says = el('p', { class: 'energy-says' });
   const list = el('ul', { class: 'meters' });
   const today = el('dl', { class: 'facts' });
+  const top = el('ol', { class: 'top-users' });
+  const topBox = el('div', { class: 'top-users-box' }, el('h3', { class: 'eyebrow' }, t('cards.topUsers')), top);
+  store.watch((site.index.power ?? []).map((x) => x.id), () => {
+    const list = topUsers(store, site);
+    topBox.hidden = !list.length;
+    top.replaceChildren(...list.map((x) => el('li', {}, el('span', {}, x.name), el('span', { class: 'mono' }, wattText(x.kw, site.locale)))));
+  });
   const ids = rows.map(([, id]) => id).concat(E.energy_today, E.pv_energy_today, E.cost_today, E.savings_today, E.battery_soc);
   store.watch(ids, () => {
     const p = readPower(store, E);
@@ -77,7 +87,7 @@ function energyCard({ site, store }) {
     if (E.cost_today) facts.push(fact(t('cards.costToday'), `${fmt(num(store.get(E.cost_today)?.state), 2, site.locale)} ${site.currency}`));
     today.replaceChildren(...facts);
   });
-  return card(t('cards.energyNow'), says, list, today);
+  return card(t('cards.energyNow'), says, list, topBox, today);
 }
 
 function priceCard({ site, store, adapter }) {
@@ -239,7 +249,9 @@ function lightsCard({ site, store, adapter }) {
   if (allLightsOn(site)) scenes.append(allOnButton({ site, adapter }), allOffButton({ site, adapter }));
   if (goodnightOn(site)) scenes.append(goodnightButton({ site, adapter }));
 
-  return card(t('cards.lights'), list, scenes);
+  const lights = card(t('cards.lights'), list, scenes);
+  lights.dataset.card = 'lights'; // steps back while the house is closed (style.css)
+  return lights;
 }
 
 function heatCard({ site, store, openRoom }) {

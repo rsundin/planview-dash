@@ -4,6 +4,8 @@
 // Home Assistant sets a new `hass` object on every state change; setHass() compares
 // the state objects and passes only the changed ones on to the store.
 
+import { historyRequest, readHistory } from './history.js';
+
 export function createHassAdapter(initialHass) {
   let hass = initialHass;
   let store = null;
@@ -63,6 +65,13 @@ export function createHassAdapter(initialHass) {
       return (await hass.callWS({ type: 'config/entity_registry/get', entity_id: entityId }))?.config_entry_id ?? null;
     },
 
+    // A player's media browser (favourites, radio): Home Assistant's browse_media.
+    browse(entityId, contentId, contentType) {
+      const msg = { type: 'media_player/browse_media', entity_id: entityId };
+      if (contentId) Object.assign(msg, { media_content_id: contentId, media_content_type: contentType });
+      return hass.callWS(msg);
+    },
+
     // Address of a Home Assistant path, such as a camera picture.
     url(path) {
       return typeof hass.hassUrl === 'function' ? hass.hassUrl(path) : path;
@@ -81,6 +90,17 @@ export function createHassAdapter(initialHass) {
         hass.callWS({ type: 'config/floor_registry/list' }).catch(() => []),
       ]);
       return { areas, entities, devices, floors };
+    },
+
+    // [latitude, longitude] of the home, for the sun when a day is replayed.
+    location() {
+      const { latitude, longitude } = hass?.config ?? {};
+      return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : null;
+    },
+
+    // Full states over the last `hours`, for the replay: { id: [{ t, state, attributes }] }.
+    async states(ids, hours) {
+      return readHistory(await hass.callWS(historyRequest(ids, hours)));
     },
 
     async history(entityId, hours = 24) {

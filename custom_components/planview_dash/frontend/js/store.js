@@ -12,9 +12,33 @@ export class Store {
   #watchers = new Set();
   #pending = null; // entity ids changed since the last frame
 
-  get(id) { return id ? this.#states.get(id) : undefined; }
+  #past = null; // states of an earlier time, shown in place of the ones now (replay.js)
+  #at = null;
+
+  get(id) { return id ? this.#past?.get(id) ?? this.#states.get(id) : undefined; }
+
+  // The state now, also while the past is shown.
+  live(id) { return id ? this.#states.get(id) : undefined; }
 
   all() { return [...this.#states.values()]; }
+
+  // Shows the given states in place of the ones now, at the time `at` (ms); null goes back.
+  // New states from Home Assistant are kept meanwhile and shown when it does.
+  showPast(states, at = null) {
+    const before = this.#past;
+    this.#past = states;
+    this.#at = states ? at : null;
+    const changed = new Set();
+    for (const id of new Set([...(before?.keys() ?? []), ...(states?.keys() ?? [])])) {
+      if ((before?.get(id) ?? this.#states.get(id)) !== this.get(id)) changed.add(id);
+    }
+    if (changed.size) this.#emit(changed);
+  }
+
+  get past() { return this.#past != null; }
+
+  // The time the states shown are from.
+  now() { return this.#at ?? Date.now(); }
 
   get size() { return this.#states.size; }
 

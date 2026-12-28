@@ -20,9 +20,11 @@ Take these in order. L1, L2, H4 and L3 come before S5 because they are what the 
 12. **A1** Accessibility and large text
 13. **G1** Launch: show the project to the community
 14. **V1**–**V5** Hardening for 1.0, alongside G1 (agreed 18 November 2026, see [v1.md](v1.md)), then **V6** the 0.9.0 beta and **V7** the 1.0 checklist. No new features until 1.0.0 ships
-15. **F1** Summer house mode, then **F2** warm-up before arrival
-16. **W2** Screen profiles and guest mode, then **W1** the house as screensaver
-17. **H2**, **H1**, **H3**, **H5**, **H6**, **E1**, then the rest in file order
+15. Done in 1.1.0-beta.1: **MU1** Speakers and screens in their rooms, then **MU2** now playing in the room panel (owner's choice 27 November 2026: music and the summer house take turns; tasks in [after-1.0.md](after-1.0.md) until they move here)
+16. Done in 1.1.0-beta.1: **W2** Screen profiles and guest mode, then **F1** summer house mode and **F2** warm-up before arrival (F1 depends on W2)
+17. Done in 1.1.0-beta.1: **MU3** The music view when the roof is lifted, then **MU4** the whole house playing
+18. Done in 1.1.0-beta.1 (photo frame later): **W1** The house as screensaver
+19. Done in 1.1.0-beta.1: light, warmth and quicker drawing, **LV1**–**LV7** with **H5**, **H6** and **RP1** (owner's choice 26 December 2026; tasks in [after-1.0.md](after-1.0.md#light-warmth-and-quicker-drawing-lv1lv7)), then the rest of [after-1.0.md](after-1.0.md#proposed-order-after-10): 1.2 lights, temperature and energy, 1.3 people, doors and windows, vacuums
 
 ## How to work this plan
 
@@ -356,7 +358,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
 - **Files:** `ui/camera.js` (new, from `ui/wall.js`), `ui/editor.js`, `views/floorplan.js`, `views/overview.js`, `site.js`, `status.js` (missing-entity check), `adapters/mock.js` (mock snapshots), `i18n/*.json`, `docs/configuration.md`.
 - **Done when:** browser tests cover placing a camera, the wedge on motion, opening and stepping in the camera window with mock snapshots, stills in light mode, and the doorbell window unchanged.
 
-### H5: Power per room. Status: todo. Size: M. Depends: Q3
+### H5: Power per room. Status: done (v1.1.0-beta.1). Size: M. Depends: Q3
 - **Why:** HA 2026.2 added a power distribution card [R2], and "energy nerd" dashboards are a popular style [R25].
 - **What:**
   - An **Energy view** toggle on the floor plan tints rooms by the summed power of the power sensors in their area, with watts on each room.
@@ -364,7 +366,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
   - Uses device-class power sensors found through areas; double counting is avoided by skipping sensors whose device also has a parent power sensor.
 - **Done when:** a mock with per-room power sensors renders the tint and the top list; the toggle is remembered per screen.
 
-### H6: Climate overlays. Status: todo. Size: S
+### H6: Climate overlays. Status: done (v1.1.0-beta.1). Size: S
 - **What:** The floor plan tint switches between temperature (today), humidity and CO₂ where sensors exist, from a small control on the plan. Thresholds follow common comfort ranges and can be set in site.json.
 
 ### E1: Solar forecast beside the flow. Status: todo. Size: S
@@ -375,6 +377,11 @@ Competitors show people, openings, media, appliances, cameras and power where th
 ### E2: Car charging plan. Status: todo. Size: S. Depends: E1
 - **What:** With a car battery level entity, the car end of the flow shows the level. The cheapest window from the price card is offered as "Charge 01:15–04:15 for 0.42 kr/kWh on average", read-only. It uses the charger's own planned window if the charger integration exposes one.
 
+### E4: The electricity price now at the grid. Status: done (v1.1.0-beta.1). Size: S
+- **Why:** The owner's wish (8 December 2026): see what electricity costs right now where it comes into the house, without reading the price card.
+- **What:** The grid's label on the overview carries the price in the slot running now, in öre, green under 50, yellow 50 to 100 and red above; `energy.price.levels` changes the levels, `"flow": false` turns it off. Read in the sensor's unit (SEK/kWh, öre/kWh, per MWh).
+- **Done when:** a browser test covers the levels, the units, an idle and a not-responding grid, euro without levels, and turning it off.
+
 ### E3: Capacity peak (optional). Status: todo. Size: S
 - **Why:** The 2027 requirement for capacity tariffs was stopped, but the 30–50 Swedish grid companies that already charge by peak keep doing so [R35].
 - **What:** Off by default. The guide's Energy step sets the rule (hourly average, number of peaks per month, day or night hours). The energy card then shows this hour's average so far against the month's peaks, and a warning appears when the hour is on its way to a new peak.
@@ -384,7 +391,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
 
 ## 1.2: Wall screens as an ambient display
 
-### W1: The house as screensaver. Status: todo. Size: M
+### W1: The house as screensaver. Status: done (v1.1.0-beta.1). Size: M
 - **Why:** Screensavers with clock, weather or photos are the most common wall-screen feature [R17][R18]. Our picture of the house, with dusk, weather, lamps and energy flow, is a better one.
 - **What:**
   - After the idle time in kiosk mode, an ambient mode shows the overview full screen: big clock, outdoor temperature, the next calendar event (optional `calendar.*`), and warnings.
@@ -393,7 +400,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
   - Optional photo-frame mode cycling a media source folder, with the house returning every few pictures. Photo frames are one of the features that set ready-made dashboard apps apart [R30].
 - **Done when:** tests cover entering and leaving ambient mode, warnings shown in it, and light mode without animation.
 
-### W2: Screen profiles and guest mode. Status: todo. Size: M
+### W2: Screen profiles and guest mode. Status: done (v1.1.0-beta.1). Size: M
 - **Why:** Tablets that show only their own floor work well [R21]. Floor3DX limits locks, garage doors and alarms for guests [R7]. Guest access is missing in most dashboard apps [R30], so this sets PlanView Dash apart.
 - **What:**
   - Named screen profiles in the guide (for example "Hall", "Kitchen", "Guest room"), chosen with `?screen=hall` or on the device.
@@ -423,7 +430,7 @@ Competitors show people, openings, media, appliances, cameras and power where th
 
 The owner's own case: a summer house watched from the apartment, frost and leaks in winter, warm it up before arriving. Holiday-home monitoring is about frost, humidity, intrusion and history [R38].
 
-### F1: Summer house mode. Status: todo. Size: M. Depends: W2
+### F1: Summer house mode. Status: done (v1.1.0-beta.1). Size: M. Depends: W2
 - **What:**
   - A **Closed house** state for a dashboard (a switch in the header for admins, or following an `input_boolean` or HA's away state).
   - While closed, the overview leads with what matters when nobody is there: lowest indoor temperature and where, heating mode (frost or comfort), humidity, leaks and smoke, doors and locks, power and connectivity (the last time Home Assistant heard from key devices), and the last time someone was there (from presence or doors).
@@ -431,7 +438,7 @@ The owner's own case: a summer house watched from the apartment, frost and leaks
   - The lights card and scenes step back.
 - **Done when:** tests on the example house cover closed and open states, the frost warning, and the "last visit" text.
 
-### F2: Warm up before arrival. Status: todo. Size: S. Depends: F1
+### F2: Warm up before arrival. Status: done (v1.1.0-beta.1). Size: S. Depends: F1
 - **What:**
   - An **Arriving** action: choose a time, and the dashboard sets the heating to comfort early enough to reach the target, estimated from the rooms' recent heating rate in history (shown as "Start heating at 13:40 to reach 21° by 18:00").
   - It runs as a Home Assistant automation or script that the guide creates or points to. The dashboard keeps no timers of its own.

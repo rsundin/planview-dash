@@ -77,13 +77,29 @@ Photorealistic. No text, no people.
 
 The two pictures must have **exactly the same size** in pixels; the setup guide refuses an evening picture that does not match. If the model changed the size, scale the evening picture to the day picture's size in any image editor (Preview on Mac, Photos on Windows).
 
-## 5. Upload them
+## 5. The lights-on picture (optional)
 
-In the dashboard: **Setup → Overview picture**, upload the day picture, then the evening picture. Draw the buildings, solar panels and windows on it, and place your outdoor lamps in placement mode.
+With a third picture, the same evening with every lamp on, the dashboard finds windows and lamps for you, and the light it shows is the picture's own instead of drawn. Upload the **evening picture you just made** and use this prompt:
+
+```
+Edit this exact image. Keep the camera angle, framing, image size, time of day and every
+building, roof, window, solar panel, tree and path exactly where they are; change nothing
+but the lamps.
+Turn ON every lamp: every window is lit from inside with warm light, and every outdoor
+lamp on walls, posts, paths and the terrace is on, with natural light falling on the walls
+and the ground around it. Do not add lamps where there are none.
+Photorealistic. No text, no people.
+```
+
+Same size again, in pixels.
+
+## 6. Upload them
+
+In the dashboard: **Setup → Overview picture**, upload the day picture, then the evening picture, then the lights-on picture if you made one, and press **Find windows and lamps**. Draw the buildings, solar panels and windows on it, and place your outdoor lamps in placement mode.
 
 ## Why the lights must be off
 
-The dashboard draws the light itself: a lamp glows when it is on in Home Assistant and goes dark when it is off. A lamp that is lit in the picture would look lit even when it is switched off.
+The dashboard draws the light itself: a lamp glows when it is on in Home Assistant and goes dark when it is off. A lamp that is lit in the day or evening picture would look lit even when it is switched off. The lights-on picture is the exception: it is only shown where something is on.
 
 ## Good to know
 

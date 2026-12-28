@@ -9,9 +9,11 @@
 // a lit room shows warm windows, producing solar panels glow green.
 
 import { el, sv, pts, centroid, bbox, press, clamp, fmt, stripOf } from '../util.js';
-import { zoneLevel, kw, noReading } from '../entities.js';
+import { zoneLevel, kw, noReading, roomTemp, heating, isOn } from '../entities.js';
 import { t } from '../i18n.js';
-import { mixColor, createTints } from '../glow.js';
+import { mixColor, createTints, isColoured } from '../glow.js';
+import { heatColour, heatScore } from '../heat.js';
+import { createPhotoLight } from './photolight.js';
 import { roomStatus, statusIds, isClosedCover } from '../status.js';
 import { ICONS } from './floorplan.js';
 import { createFlow } from './flow.js';
@@ -43,6 +45,9 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
     ov.buildings.map((b) => sv('g', { class: 'ov-roof', 'data-b': b.id }, pictures(`url(#clip-${k}-${b.id})`))),
     sv('rect', { class: 'ov-tint', width: W, height: H }),
   );
+  // The picture with every lamp lit, shown through where a lamp or a window is on.
+  const photo = createPhotoLight({ site, ov, k });
+  if (photo) lower.append(photo.g);
 
   // ---------- shared paint
   const stop = (offset, color, opacity) => sv('stop', { offset, style: { stopColor: color, stopOpacity: String(opacity) } });
@@ -74,7 +79,27 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
     for (const n of g.querySelectorAll('.ov-window-bloom')) n.style.fill = c.glow ?? '';
   };
 
+  // How strongly a window or a zone shines. With the all-lights-on picture the light comes
+  // from there in the evening, and what is drawn is only a little glow on top. A coloured
+  // lamp is drawn: the picture only knows warm white.
+  function shineAt(g, lv, inPhoto, ids) {
+    const coloured = ids.some((id) => isColoured(store.get(id)));
+    const real = !!inPhoto && !coloured;
+    inPhoto?.(coloured ? 0 : lv);
+    g.style.opacity = real ? `calc(${lv.toFixed(3)} * (1 - 0.7 * var(--dusk, 0)))` : String(lv);
+  }
+
   // ---------- windows: warm when a light in the room behind them is on
+  // By day the drawn light is faint against a bright picture: a lit lamp gets a ring and a
+  // lit window an outline, which give way to the light itself as it gets dark.
+  const dayG = sv('g', { class: 'ov-daymarks' });
+  const dayMark = (node, ids) => {
+    dayG.append(node);
+    return (on) => {
+      node.classList.toggle('is-on', on);
+      node.style.color = tint(mixColor(ids.map((id) => store.get(id)).filter(Boolean))).glow ?? '';
+    };
+  };
   const windowsG = sv('g', { class: 'ov-windows' });
   for (const w of ov.windows ?? []) {
     const lights = windowLights(site, w);
@@ -83,11 +108,15 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
       sv('polygon', { points: pts(w.area), filter: `url(#${k}-bloom)`, class: 'ov-window-bloom' }),
       sv('polygon', { points: pts(w.area), fill: `url(#${k}-window)`, 'data-paint': 'window', filter: `url(#${k}-soft)` }));
     windowsG.append(g);
+    const mark = dayMark(sv('polygon', { points: pts(w.area) }), lights);
+    const inPhoto = photo?.window(w);
     // Closed blinds or curtains in the room let only a little light out.
     const covers = site.index.rooms.get(w.room)?.status?.cover ?? [];
     store.watch([...lights, ...covers], () => {
       const shut = covers.length && covers.every((id) => isClosedCover(store.get(id)));
-      g.style.opacity = String(zoneLevel(store, lights) * (shut ? 0.25 : 1));
+      const lv = zoneLevel(store, lights) * (shut ? 0.25 : 1);
+      shineAt(g, lv, inPhoto, lights);
+      mark(lv > 0);
       paint(g, lights);
     });
   }
@@ -99,9 +128,17 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
   for (const z of ov.zones) {
     const g = sv('g', { class: 'ov-zone', 'data-zone': z.id }, z.lamps.map((l) => lampShape(l, k)));
     lampsG.append(g);
+    const mark = dayMark(sv('g', {}, z.lamps.map((l) => {
+      const strip = stripOf(l);
+      if (strip) return sv(strip.kind === 'line' ? 'polyline' : 'polygon', { points: pts(strip.points) });
+      const r = clamp((l.size ?? 30) * 0.3, 6, 14);
+      return [sv('circle', { cx: l.at[0], cy: l.at[1], r }), sv('circle', { class: 'ov-daydot', cx: l.at[0], cy: l.at[1], r: r * 0.45 })];
+    })), z.lights);
+    const inPhoto = photo?.lamps(z.lamps);
     const draw = () => {
       const lv = zoneLevel(store, z.lights);
-      g.style.opacity = String(lv);
+      shineAt(g, lv, inPhoto, z.lights);
+      mark(lv > 0);
       g.classList.toggle('is-on', lv > 0);
       // Every light in the zone not responding: read out as such, not as off.
       const dead = z.lights.length > 0 && z.lights.every((id) => noReading(store.get(id)));
@@ -154,7 +191,7 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
     const tappable = b.floorplan || site.index.rooms.has(`building:${b.id}`);
     const label = b.floorplan ? t('overview.openPlan', { name: b.name }) : b.name;
     const poly = sv('polygon', {
-      class: 'ov-bld', points: pts(b.area), tabindex: tappable ? 0 : null,
+      class: 'ov-bld', 'data-building': b.id, points: pts(b.area), tabindex: tappable ? 0 : null,
       role: tappable ? 'button' : null, 'aria-label': label,
     });
     const tag = sv('g', { class: 'ov-tag', transform: `translate(${cx} ${cy})` },
@@ -184,6 +221,65 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
   }
   zoneDraws.forEach((draw) => draw());
 
+  // ---------- warm or cold: the building's temperature at its top, and the heat view, which
+  // colours the buildings like the rooms on a floor plan (heat.js)
+  const heatG = sv('g', { class: 'ov-heat' });
+  const chipsG = sv('g', { class: 'ov-temps' });
+  const badgePlace = new Map(); // building id -> its chip, which the badge below stands beside
+  let hasHeat = false;
+  for (const b of ov.temperature === false ? [] : ov.buildings) {
+    const rooms = [...site.index.rooms.values()].filter((r) => !r.hidden && !r.device && ((b.floorplan && r.plan === b.floorplan) || r.building === b.id));
+    const warm = rooms.filter((r) => r.climate || r.temperature);
+    if (!warm.length) continue;
+    hasHeat = true;
+    // Without windows drawn on this building the picture cannot show that lamps are on inside.
+    const ids = new Set(rooms.map((r) => r.id));
+    const lights = (ov.windows ?? []).some((w) => ids.has(w.room)) ? [] : [...new Set(rooms.flatMap((r) => r.lights.map((l) => l.entity)))];
+    const poly = hits.querySelector(`[data-building="${b.id}"]`);
+    const tintP = sv('polygon', { points: pts(b.area) });
+    heatG.append(tintP);
+    const [cx] = centroid(b.area);
+    const y = Math.max(20, bbox([b.area]).y);
+    const rect = sv('rect', { y: -15, height: 30, rx: 15 });
+    const flame = sv('path', { class: 'ov-temp-flame', d: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z' });
+    const text = sv('text', { y: 6, 'text-anchor': 'middle' });
+    const lampDot = sv('circle', { class: 'ov-temp-lamp', r: 5 });
+    const lampN = sv('text', { y: 6, 'text-anchor': 'middle' });
+    const chipG = sv('g', { class: 'ov-temp', transform: `translate(${cx} ${y})` }, rect, flame, text, lampDot, lampN);
+    chipsG.append(chipG);
+    const place = { width: 0, moved: null };
+    badgePlace.set(b.id, place);
+    store.watch([...warm.flatMap((r) => [r.climate, r.temperature]), ...lights], () => {
+      const temps = warm.map((r) => roomTemp(store, r)).filter((v) => v != null);
+      const scores = warm.map((r) => heatScore(store, r, site)).filter((v) => v != null);
+      const hot = warm.some((r) => heating(store, r));
+      const lit = lights.filter((id) => isOn(store.get(id))).length;
+      const mean = (list) => list.reduce((a, v) => a + v, 0) / list.length;
+      tintP.style.fill = heatColour(scores.length ? mean(scores) : null, 0.6);
+      const said = temps.length ? `${fmt(mean(temps), 1, site.locale)}°` : '';
+      chipG.style.display = said || lit ? '' : 'none';
+      // Laid out from the left: flame, temperature, lamp, number of lamps on.
+      const tw = said.length * 10.2, nw = lit ? 22 + String(lit).length * 10.2 : 0, fw = hot ? 18 : 0;
+      const width = said || lit ? fw + tw + nw + 22 : 0;
+      let x = -width / 2 + 11;
+      flame.style.display = hot ? '' : 'none';
+      flame.setAttribute('transform', `translate(${x - 4} -11) scale(0.9)`);
+      x += fw;
+      text.textContent = said;
+      text.setAttribute('x', x + tw / 2);
+      x += tw;
+      lampDot.style.display = lampN.style.display = lit ? '' : 'none';
+      lampDot.setAttribute('cx', x + 12);
+      lampN.textContent = lit || '';
+      lampN.setAttribute('x', x + 20 + (nw - 22) / 2 + 1);
+      rect.setAttribute('x', -width / 2);
+      rect.setAttribute('width', width);
+      if (width !== place.width) { place.width = width; place.moved?.(); }
+      const words = [said, hot ? t('overview.heating') : '', lit ? t('overview.lit', { n: lit }) : ''].filter(Boolean).join(', ');
+      if (words) poly?.setAttribute('aria-description', words); else poly?.removeAttribute('aria-description');
+    });
+  }
+
   // ---------- a badge on each building with an alarm, or doors, windows or locks open
   const badgesG = sv('g', { class: 'ov-badges' });
   for (const b of ov.buildings) {
@@ -193,7 +289,11 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
     const [cx] = centroid(b.area);
     const box = bbox([b.area]);
     const r = Math.max(14, Math.min(24, box.w / 12));
-    const badge = sv('g', { class: 'ov-badge', transform: `translate(${cx} ${box.y + r * 0.2})` });
+    const badge = sv('g', { class: 'ov-badge' });
+    const beside = badgePlace.get(b.id);
+    const place = () => badge.setAttribute('transform', `translate(${cx + (beside?.width ? beside.width / 2 + r + 6 : 0)} ${box.y + r * 0.2})`);
+    if (beside) beside.moved = place;
+    place();
     badgesG.append(badge);
     store.watch(ids, () => {
       const st = rooms.map((room) => roomStatus(store, room));
@@ -216,7 +316,7 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
     onOpen: (i) => openCamera({ site, store, adapter, ids: cams.map((c) => c.entity), index: i }) });
 
   const upper = sv('svg', { viewBox: vb, class: 'ov-upper' },
-    defs, windowsG, solarG, createFlow({ site, store, ov, size: [W, H] }), lampsG, chip, badgesG, hits, zoneHits, camsG);
+    defs, heatG, windowsG, solarG, lampsG, dayG, createFlow({ site, store, ov, size: [W, H] }), chip, chipsG, badgesG, hits, zoneHits, camsG);
 
   const weather = el('div', { class: 'ov-wx', 'aria-hidden': 'true' });
   const root = el('div', { class: `view ov${nightImg ? ' has-night-image' : ''}`, style: { aspectRatio: `${W} / ${H}` } }, lower, weather, upper);
@@ -261,6 +361,8 @@ export function createOverview({ site, store, adapter, onOpenBuilding }) {
   return {
     el: root,
     svg: upper,
+    hasHeat,
+    setHeat(on) { root.classList.toggle('is-heat', on); },
     setNight(night) { this.setDusk(night ? 1 : 0); },
     // 0 = day, 1 = evening; in between while the sun sets.
     setDusk(level) {

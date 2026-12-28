@@ -25,6 +25,14 @@ export function lightColor(s) {
   return rgb;
 }
 
+// Whether a lit light shines in a colour rather than in some kind of white.
+export function isColoured(s) {
+  const c = lightColor(s);
+  if (!c || s.attributes?.color_mode === 'color_temp') return false;
+  const [r, g, b] = c;
+  return r < g - 8 || g < b - 25 || g < 110;
+}
+
 // Colour of white light at a temperature in kelvin (Tanner Helland's fit of the
 // black-body curve), good from 1000 to 40000 K.
 export function kelvinToRgb(kelvin) {

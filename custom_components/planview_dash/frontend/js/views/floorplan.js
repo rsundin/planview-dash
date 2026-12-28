@@ -1,13 +1,19 @@
 // Floor plan: rooms drawn to scale from the site config (millimetres by default),
 // tinted by temperature, with a lamp for every light and a chip per room.
+//
+// Light belongs to its room: a lamp's glow stops at the walls, and a room with a lamp on
+// shows its part of the picture at full strength while the dark rooms stay dimmed.
 
-import { el, sv, pts, centroid, bbox, press, fmt, stripOf } from '../util.js';
+import { el, sv, pts, centroid, bbox, press, fmt, stripOf, inside } from '../util.js';
 import { level, roomTemp, comfort, heating, climate, noReading, fahrenheit } from '../entities.js';
 import { t } from '../i18n.js';
 import { lightColor, createTints } from '../glow.js';
 import { roomStatus, statusIds } from '../status.js';
 import { cameraMarkers, openCamera } from '../ui/camera.js';
 import { pictureDim } from '../site.js';
+import { createSpeakers } from './speakers.js';
+import { layerIds, layerOf, layersIn } from '../layers.js';
+import { sunNow, sunPatch, sunshine } from '../sun.js';
 
 // Status icons, drawn in a 24-unit box.
 export const ICONS = {
@@ -19,7 +25,7 @@ export const ICONS = {
 
 const FLAME = 'M12 2c1 3.5-1.5 5-1.5 7.5A2.5 2.5 0 0 0 13 12c0-1 .5-2 1.5-2.5C16 12 18 13.5 18 16a6 6 0 0 1-12 0c0-4 3-6 6-14z';
 
-export function createFloorplan({ site, plan, store, adapter, onRoom }) {
+export function createFloorplan({ site, plan, store, adapter, onRoom, music = null, layers = null }) {
   const rooms = plan.rooms ?? [];
   const outline = plan.outline ?? rooms.flatMap((r) => r.area);
   const bb = bbox([outline, ...rooms.map((r) => r.area)]);
@@ -32,13 +38,18 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
   // bounds = [x, y, width, height] in plan units; defaults to the outline's box.
   const picture = plan.image ? (typeof plan.image === 'string' ? { src: plan.image } : plan.image) : null;
   const ob = bbox([outline]);
+  // Rooms drawn in metres (the setup guide's grid): walls round each room, no picture needed.
+  const drawn = plan.layout === 'drawn' && !picture;
   const [ix, iy, iw, ih] = picture?.bounds ?? [ob.x, ob.y, ob.w, ob.h];
   // A plan from the quick start has no picture and no walls: a tile per room.
   const tiles = plan.layout === 'tiles' && !picture;
   const floor = sv('g', { class: 'fp-floor' },
     tiles ? rooms.map((r) => sv('polygon', { class: 'fp-tile', points: pts(r.area), 'stroke-width': wall * 0.5 }))
-      : sv('polygon', { class: 'fp-outline', points: pts(outline) }),
+      : drawn ? [rooms.map((r) => sv('polygon', { class: 'fp-drawn-wall', points: pts(r.area), 'stroke-width': wall * 2 })), rooms.map((r) => sv('polygon', { class: 'fp-drawn-floor', points: pts(r.area) }))]
+        : sv('polygon', { class: 'fp-outline', points: pts(outline) }),
     picture ? sv('image', { href: site.asset(picture.src), x: ix, y: iy, width: iw, height: ih, preserveAspectRatio: 'none', class: 'fp-picture', style: `--fp-dim: ${pictureDim(plan)}` }) : null);
+  const lits = sv('g', { class: 'fp-lits' });
+  const suns = sv('g', { class: 'fp-suns' });
   const fills = sv('g', { class: 'fp-fills' });
   const glows = sv('g', { class: 'fp-glows' });
   const haloGradient = (id, glow, coreC) => sv('radialGradient', { id },
@@ -51,18 +62,49 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
       sv('feGaussianBlur', { stdDeviation: (unit * 0.55).toFixed(2) })));
   // A lamp that reports its colour glows in it (see glow.js).
   const tint = createTints((sx, glow, coreC) => defs.append(haloGradient(gradId + sx, glow, coreC)));
+  const heatId = `heat-${plan.id}`;
+  defs.append(sv('radialGradient', { id: heatId },
+    sv('stop', { offset: '0', style: { stopColor: 'var(--warm)', stopOpacity: '0.5' } }),
+    sv('stop', { offset: '1', style: { stopColor: 'var(--warm)', stopOpacity: '0.06' } })));
   const walls = tiles ? sv('g', { class: 'fp-walls' }) : sv('g', { class: 'fp-walls' },
     rooms.map((r) => sv('polygon', { class: 'fp-inner', points: pts(r.area), 'stroke-width': wall * 0.4 })),
-    sv('polygon', { class: 'fp-outer', points: pts(outline), 'stroke-width': wall }));
+    drawn ? null : sv('polygon', { class: 'fp-outer', points: pts(outline), 'stroke-width': wall }));
   const labels = sv('g', { class: 'fp-labels' });
   const lamps = sv('g', { class: 'fp-lamps' });
 
-  for (const room of rooms) {
+  const shownLayers = layersIn(rooms, store);
+
+  for (const [ri, room] of rooms.entries()) {
+    // A room this screen does not show (screens.js): covered, with nothing to tap.
+    if (room.hidden) { fills.append(sv('polygon', { class: 'fp-room is-hidden', points: pts(room.area), 'aria-hidden': 'true' })); continue; }
     const [cx, cy] = room.label ?? centroid(room.area);
     const fill = sv('polygon', { class: 'fp-room', points: pts(room.area), tabindex: 0, role: 'button', 'aria-label': room.name });
     fill.addEventListener('click', () => onRoom(room));
     fill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRoom(room); } });
     fills.append(fill);
+
+    // What shines in this room, cut off at its walls.
+    const clip = `room-${plan.id}-${ri}`;
+    defs.append(sv('clipPath', { id: clip }, sv('polygon', { points: pts(room.area) })));
+    const shine = sv('g', { class: 'fp-shine', 'clip-path': `url(#${clip})` });
+    glows.append(shine);
+    if (room.lights.length) {
+      const lit = sv('g', { class: 'fp-lit', style: { opacity: '0' } },
+        picture ? sv('image', { href: site.asset(picture.src), x: ix, y: iy, width: iw, height: ih, preserveAspectRatio: 'none', 'clip-path': `url(#${clip})` })
+          : sv('polygon', { class: 'fp-lit-floor', points: pts(room.area) }));
+      lits.append(lit);
+      const lights = room.lights.map((l) => l.entity);
+      store.watch(lights, () => {
+        // Lamps add up: one dimmed lamp leaves the room half dark, two bright ones fill it.
+        const on = 1 - lights.reduce((dark, id) => dark * (1 - 0.8 * level(store.get(id))), 1);
+        lit.style.opacity = on.toFixed(3);
+        lit.classList.toggle('is-on', on > 0);
+      });
+    }
+    // A room being heated right now breathes warm.
+    const warmth = room.climate ? sv('polygon', { class: 'fp-heating', points: pts(room.area), fill: `url(#${heatId})` }) : null;
+    if (warmth) suns.append(warmth);
+    for (const w of plan.windows ?? []) addSun(w, room, clip);
 
     // Shrink the name to fit narrow rooms (cupboards, utility rooms).
     const roomW = bbox([room.area]).w;
@@ -96,35 +138,46 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
     }
 
     const ids = [room.climate, room.temperature];
-    store.watch(ids, () => {
+    const drawRoom = () => {
       const temp = roomTemp(store, room);
       const c = room.climate ? climate(store, room.climate, fahrenheit(site)) : null;
       const state = comfort(store, room, site);
       fill.setAttribute('data-comfort', state ?? 'none');
+      const layer = layers?.for(shownLayers) ?? 'temperature';
+      const shown = layerOf(layer, { store, site, room });
+      fill.style.fill = shown.fill;
+      fill.dataset.layer = layer;
       const cur = temp == null ? '' : `${fmt(temp, 1, site.locale)}°`;
       // No temperature because its sensor or thermostat is not responding: said, not shown as 0°.
       const silent = temp == null && ids.some((id) => noReading(store.get(id)));
       // Read out after the room's name: "Bedroom, 21.2°".
-      const said = cur || (silent ? t('status.unavailable') : '');
+      const said = [cur || (silent ? t('status.unavailable') : ''), shown.text].filter(Boolean).join(', ');
       if (said) fill.setAttribute('aria-description', said); else fill.removeAttribute('aria-description');
       const showTarget = temp != null && c?.target != null && c.mode !== 'off' && !c.dead;
       const tgt = showTarget ? ` /${fmt(c.target, Number.isInteger(c.target) ? 0 : 1, site.locale)}` : '';
-      tempText.replaceChildren(cur, tgt ? sv('tspan', { class: 'fp-target', 'font-size': unit * 0.8 }, tgt) : '');
+      // Another layer than temperature puts its own value under the room's name.
+      tempText.replaceChildren(shown.text ?? cur, tgt && shown.text == null ? sv('tspan', { class: 'fp-target', 'font-size': unit * 0.8 }, tgt) : '');
       const heat = heating(store, room);
+      warmth?.classList.toggle('is-on', heat && layer === 'temperature');
       const half = (cur.length * 0.6 + tgt.length * 0.4) * unit * 1.25 / 2;
       flame.setAttribute('transform', `translate(${cx - half - unit * 1.5} ${cy - unit * 0.05}) scale(${unit / 19})`);
-      flame.style.display = heat ? '' : 'none';
-    });
+      flame.style.display = heat && layer === 'temperature' ? '' : 'none';
+    };
+    store.watch([...ids, ...layerIds(room)], drawRoom);
+    layers?.on(drawRoom);
 
     for (const light of room.lights) {
       const strip = stripOf(light);
-      if (strip) { addStrip(room, light, strip); continue; }
+      if (strip) { addStrip(room, light, strip, shine); continue; }
       const [x, y] = light.at ?? [cx, cy + unit * 2.5];
       const halo = sv('circle', { class: 'fp-halo', cx: x, cy: y, r: unit * 4.5, fill: `url(#${gradId})` });
-      glows.append(halo);
+      // A lamp placed outside its room's corners (a porch, a loft) keeps its whole glow.
+      (inside([x, y], room.area) ? shine : glows).append(halo);
       const lamp = sv('g', { class: 'fp-lamp', 'data-drag': 'light', 'data-entity': light.entity, tabindex: 0, role: 'button', 'aria-label': t('overview.toggle', { name: light.name ?? room.name }) },
         sv('circle', { class: 'fp-lamp-hit', cx: x, cy: y, r: unit * 1.1 }),
         sv('circle', { class: 'fp-lamp-ring', cx: x, cy: y, r: unit * 0.55, 'stroke-width': unit * 0.14, pathLength: 12 }),
+        // How bright it is, as an arc round the lamp.
+        sv('circle', { class: 'fp-lamp-level', cx: x, cy: y, r: unit * 0.78, 'stroke-width': unit * 0.13, pathLength: 100, transform: `rotate(-90 ${x} ${y})` }),
         sv('circle', { class: 'fp-lamp-core', cx: x, cy: y, r: unit * 0.3 }),
         sv('title', {}, t('plan.lampHint', { name: light.name ?? room.name })));
       press(lamp,
@@ -139,6 +192,7 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
         halo.setAttribute('fill', `url(#${gradId}${c.suffix})`);
         lamp.style.setProperty('--lamp', c.glow ?? '');
         lamp.style.setProperty('--lamp-core', c.core ?? '');
+        lamp.style.setProperty('--level', String(Math.round(lv * 100)));
         lamp.classList.toggle('is-on', lv > 0);
         lamp.setAttribute('aria-pressed', String(lv > 0));
         lamp.classList.toggle('is-missing', !st);
@@ -149,7 +203,7 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
 
   // An LED strip: it glows along its whole length, or over its whole surface, in the
   // light's own colour and brightness. A tap anywhere on it switches it, like a lamp.
-  function addStrip(room, light, { kind, points }) {
+  function addStrip(room, light, { kind, points }, shine) {
     const line = kind === 'line';
     const width = Number(light.width) > 0 ? Number(light.width) : unit * 0.9;
     const shape = line ? 'polyline' : 'polygon';
@@ -158,7 +212,7 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
     const glow = sv('g', { class: `fp-strip-glow is-${kind}`, style: { opacity: '0' } },
       sv(shape, { class: 'fp-strip-bloom', points: pts(points), 'stroke-width': line ? width * 1.6 : width * 0.5, filter }),
       line ? sv('polyline', { class: 'fp-strip-thread', points: pts(points), 'stroke-width': width * 0.35 }) : null);
-    glows.append(glow);
+    (points.every((p) => inside(p, room.area)) ? shine : glows).append(glow);
     const name = light.name ?? room.name;
     const lamp = sv('g', { class: `fp-lamp fp-strip is-${kind}`, 'data-drag': 'light', 'data-entity': light.entity, tabindex: 0, role: 'button', 'aria-label': t('overview.toggle', { name }) },
       sv(shape, { class: 'fp-strip-hit', points: pts(points), 'stroke-width': Math.max(width, unit * 1.6) }),
@@ -184,6 +238,22 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
     });
   }
 
+  // Sun through a window in the wall (plan.windows, with plan.north): a patch of light on the
+  // floor that follows the sun, weaker behind clouds. Cut off at the room's walls.
+  function addSun(w, room, clip) {
+    const line = stripOf(w)?.points;
+    if (line?.length !== 2 || !Number.isFinite(plan.north)) return;
+    const patch = sv('polygon', { class: 'fp-sun', 'clip-path': `url(#${clip})` });
+    suns.append(patch);
+    store.watch(['sun.sun', site.weather], () => {
+      const sun = sunNow(store);
+      const area = sunPatch({ line, sun, north: plan.north, reach: unit * 5, isIn: (p) => inside(p, room.area) });
+      const strength = area ? sunshine(store.get(site.weather)?.state) * Math.min(1, sun.elevation / 8) : 0;
+      patch.style.opacity = strength.toFixed(2);
+      if (area) patch.setAttribute('points', pts(area.map((p) => p.map((v) => +v.toFixed(1)))));
+    });
+  }
+
   // A lamp Home Assistant has no reading from: dimmed with a dashed ring, and read out as not responding.
   function silent(lamp, st) {
     const dead = noReading(st);
@@ -196,18 +266,27 @@ export function createFloorplan({ site, plan, store, adapter, onRoom }) {
   const camsG = cameraMarkers({ cams, unit, store, site,
     onOpen: (i) => openCamera({ site, store, adapter, ids: cams.map((c) => c.entity), index: i }) });
 
+  // Speakers and TVs in their rooms (views/speakers.js).
+  const speakers = createSpeakers({ site, rooms, store, adapter, unit, onRoom });
+
   const svg = sv('svg', {
     class: 'fp-svg', viewBox: `${bb.x - pad} ${bb.y - pad} ${bb.w + pad * 2} ${bb.h + pad * 2}`,
     role: 'group', 'aria-label': t('plan.label', { name: plan.name }),
   },
   defs,
-  floor, fills, glows, walls, labels, lamps, camsG);
+  floor, lits, suns, fills, speakers.pulses, glows, walls, labels, lamps, speakers.marks, camsG);
+
+  // The music view (views/music.js): over everything, shown while Music is on.
+  const musicLayer = music?.layer({ rooms, unit, onRoom });
+  if (musicLayer) { svg.append(musicLayer.el); musicLayer.attach(svg); }
 
   const root = el('div', { class: `view fp${picture ? ' has-picture' : ''}${tiles ? ' is-tiles' : ''}`, 'data-plan': plan.id }, svg);
 
   return {
     el: root,
     svg,
+    hasMusic: !!musicLayer?.hasMusic,
+    layers: shownLayers,
     select(roomId) {
       fills.querySelectorAll('.fp-room').forEach((n, i) => n.classList.toggle('is-selected', rooms[i].id === roomId));
     },

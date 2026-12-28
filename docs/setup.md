@@ -66,12 +66,26 @@ Optional for an apartment: without it the dashboard opens on the floor plan. **R
 4. **Draw a panel area** for every group of solar panels, and set the peak output in kW. The panels glow green while producing, stronger as output approaches the peak.
 5. **Draw a window** and pick the room behind it, to have it light up when a light in that room is on. Needs a floor plan with rooms first.
 
+**Draw on the picture → Open the picture** does all of it in one place, without a window to open and close for each thing. Pick a tool (building, solar panel, window, lamp, energy) and drag a rectangle, or tap for a lamp or an energy point. Then drag the corners into place: a window seen at an angle is not a rectangle. **Another like this** puts a copy beside the one you just drew, with the same room. **+** zooms in, and **Show the evening** shows the picture as it will look with every lamp on. **Cancel** leaves everything as it was.
+
+**A picture with the lights on** (optional) saves most of the drawing. Make it from the evening picture with the *lights-on prompt* in the guide, in the same size, and upload it as **Lights-on picture**. Then:
+
+- **Find windows and lamps** compares the two and goes through what it found one at a time: pick the room or the light and press **Add**, or **Skip**. Reflections and light on the ground can be suggested too; skip those. It happens in your browser, nothing is sent anywhere.
+- In the evening the light on the dashboard is the picture's own: where a lamp is on, the lit picture shows through. Coloured lamps are still drawn, and so is all light in light mode.
+
 ### Floor plans
 
 1. **Upload floor plan picture.** One per building or storey.
 2. **Draw a room** for every room: click the corners, pick its Home Assistant area in the bar, **Done**.
+   **Draw the rooms on the picture** is faster: tap inside a room and its walls are found, or drag a rectangle over it. Corners snap to the walls in the picture and to the other rooms. An open plan, where no walls close around the spot, has to be dragged.
 3. **Pick the room's Home Assistant area.** The room takes the area's name and its lights, thermostat and temperature sensor. The lights are set out in the middle of the room; move them to their real spots in placement mode. Rooms already named like an area can be linked all at once with **Link rooms and floors with the same name**. Without areas, type the room's name instead and place everything by hand.
 4. **Pick the building on the overview picture** that opens the plan. Tapping that building lifts its roof and shows the plan. The same link can be set under **Overview picture**, where each building says which plan it opens. With a single building and a single plan they are linked by themselves.
+
+**From the quick start:** upload a picture and open **Draw the rooms on the picture**. The rooms lie on it as tiles: drag each one to where it is and its corners to the walls, or into the right room and press **Follow the walls**. Lamps come along.
+
+**No drawing at all?** **Draw a floor plan** gives you a grid where one square is a metre: drag a rectangle for each room, and the next one from its corner. The size is shown as you drag. The plan works as it is. To get a picture, press **Save as a picture**, give it to an image model with the prompt beside the button, and upload the result; the rooms stay where they are.
+
+**Sunlight:** with the **Window** tool, drag along the wall where each window is, and set **North** (degrees clockwise from the top of the picture: 0 is up, 90 is right). When the sun shines, patches of light move over the floor through the day.
 
 **Edit shape** next to a room (and next to a building under **Overview picture**) opens it on the picture to adjust:
 - drag a corner to move it; drag the small dot in the middle of an edge to add a corner there; press and hold a corner, or right-click it, to remove it (a shape keeps at least three);
@@ -105,7 +119,7 @@ Tick the scenes and scripts to show as buttons, and give them short names.
 
 **All on and all off** turns the **All on** and **All off** buttons on or off. They sit behind the lamp in the header (also on a wall screen in kiosk mode) and at the bottom of the lights card. Untick lights that the buttons should leave alone, such as garden lights on a schedule.
 
-**Goodnight** shows a button that leaves the lights on for a few minutes while you go to bed, then turns the same lights off. Set the minutes, and pick a script of your own to run when the lights go off (to lock up or turn the TV off) if you like.
+**Goodnight** shows a button that leaves the lights on for a few minutes while you go to bed, then turns the same lights off. Set the minutes, and pick a script of your own to run when the lights go off (to lock up or turn the TV off) if you like. From 1.1 it can also pause the music and turn off the TVs when the lights go off.
 
 ### Wall screen
 
@@ -113,7 +127,16 @@ All optional, for tablets and screens on the wall (see [configuration.md](config
 
 - **Doorbell**: the doorbell entity (a binary sensor, or an event or button entity) and its camera. When it rings, the dashboard shows the camera in a window that closes by itself.
 - **Idle mode**: how long without touch before a screen in kiosk mode goes back to the start, night hours when it dims, and the motion sensors that wake it.
+- **The house as screensaver** (1.1): after a while without touch, the overview fills the screen with a big clock, the outdoor temperature, the next event from a calendar you pick, warnings and what is playing. A touch goes back; at night the dimmed screen takes over.
 - **Light mode** for every screen; for one screen only, add `?lite` to its address.
+
+### Screens
+
+New in 1.1. Profiles for each wall screen or tablet: a name, where it starts (the overview, a floor plan or a room), and **Guest mode**, which hides placement, setup and cameras, keeps locks, alarms and garage doors read-only, and can hide chosen rooms. A device picks its profile under the **Kiosk mode** button, or with `?screen=<id>` on its address. See [configuration.md](configuration.md#screen-profiles-and-guest-mode).
+
+### Closed house
+
+New in 1.1, for a summer house. Say what tells the dashboard the house is closed (a helper switch, or that nobody is home), the frost and damp limits, and optionally a date and time helper for warming up before you arrive; the step shows an example automation to copy into Home Assistant. See [configuration.md](configuration.md#the-closed-house).
 
 ### Lights and heating
 
@@ -139,6 +162,10 @@ The last step, for administrators in the Home Assistant panel:
 - **Restore points**: every save keeps the version it replaced, up to the last 10 (`site.json.1` is the newest, up to `site.json.10`). Each is listed with when it was saved and how many floor plans and rooms it has; **Restore** makes it the current one, after you confirm. An import or a restore keeps the settings it replaced as a restore point too, so it can be undone the same way. Pictures are not part of a restore point.
 - **Two people editing**: if someone else, or another tab, has saved the dashboard since you opened the setup guide or placement mode, saving asks first. **Save anyway** replaces their version, which stays as a restore point; **Cancel** saves nothing and keeps your changes on screen.
 
+## Speakers and TVs
+
+New in 1.1, with nothing to set up: speakers and TVs in a room's Home Assistant area show up on the floor plan by themselves. Hold a room to open it and control them under **Now playing**, or tap **Music** on the floor plan to play music in more rooms at once, move it from room to room and set the volume per room. While something plays, the header says what and where. See [configuration.md](configuration.md#speakers-and-tvs).
+
 ## The card
 
 The picture also works as a card in any other Home Assistant dashboard: the overview, one floor plan or one room. The card comes with the integration, so there is nothing more to install. After an update that adds or changes it, reload the browser page once.
@@ -152,14 +179,14 @@ The same in YAML:
 ```yaml
 type: custom:planview-dash-card
 site: my-home          # the dashboard's folder name, as in step 2
-view: room:kitchen     # overview (default), plan:<floor plan id> or room:<room id>
+view: room:kitchen     # overview (default), plan:<floor plan id>, room:<room id> or music
 height: 400            # optional; not needed in a sections view
 ```
 
 Good to know:
 
 - The card shows only the picture: no header, energy cards, warnings or setup. Tapping a building opens its floor plan, tapping a room opens the room's panel inside the card, and lamps and heating work as in the dashboard.
-- A card for a floor plan or a room stays on that floor plan. A card for the overview of a dashboard without an overview picture starts on its first floor plan.
+- A card for a floor plan or a room stays on that floor plan. A card for `music` (1.1) opens the first floor plan with speakers, in the music view. A card for the overview of a dashboard without an overview picture starts on its first floor plan.
 - From Home Assistant 2026.6, picking a lamp or a thermostat in **Add card** suggests the room it is in, if the lamp is placed in a room or the room is linked to the lamp's area.
 - Night mode, pinch zoom and light mode for older tablets work as in the dashboard. Kiosk mode, idle mode and the doorbell camera belong to the dashboard itself and are not part of the card.
 - Everyone who can see the dashboard you put the card in sees the picture, also when the PlanView Dash dashboard itself is set to administrators only: that setting hides it from the sidebar, and the card is your choice to show it. Changing the setup stays with administrators, in the dashboard.
@@ -188,6 +215,18 @@ Photorealistic top-down architectural render of this exact floor plan, seen stra
 above with the roof removed. Match the walls, rooms and doors exactly. Furniture placed
 sensibly in each room. Soft light. Crop exactly to the outer walls. No text or labels.
 ```
+
+## What the colours and the light mean
+
+- **Light fills its room.** A room with a lamp on shows its part of the floor plan at full strength, up to its walls, and dark rooms stay dimmed. The arc round a lamp is its brightness. By day, lit lamps on the overview have a ring and lit windows an outline.
+- **Warm and cold.** A room is blue when it is colder than its thermostat asks for and orange to red when it is warmer, stronger the further off; at the right temperature it has no colour. A room without a thermostat is compared with the comfortable range. A room being heated right now glows softly.
+- **Temp, Humidity, CO₂ and Power** in the picture's corner change what the colours show. They appear when rooms have such sensors in their Home Assistant area. Power adds up the power sensors in the room, and the energy card lists what uses the most right now.
+- **On the overview** each building has its average temperature at its top, with a flame while it is heating, and the number of lamps on when no windows are drawn on it. **Heat** colours the buildings like the rooms.
+- **Energy.** The ring round the house grows with what it uses, in the colours of where the power comes from. The battery's label shows how full it is. Lines from the grid take the colour of the electricity price now.
+
+## Replay the day
+
+**Replay the day** in the picture's corner shows the last 24 hours again: lamps, doors, heating, the energy flow and the sun. Drag the slider or let it play. Nothing can be switched while the past is shown; **Back to now** ends it, and so does an alarm. It reads Home Assistant's own history, so an entity left out of the recorder stays as it is now. Music is not replayed, and guest screens and cards do not have the button.
 
 ## Evening
 

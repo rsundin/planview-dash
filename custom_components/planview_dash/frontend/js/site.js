@@ -139,11 +139,20 @@ function assetPaths(raw) {
   const ov = raw.overview;
   if (ov?.image) paths.add(ov.image);
   if (ov?.night_image) paths.add(ov.night_image);
+  if (ov?.night_image && ov.lit_image) paths.add(ov.lit_image);
   for (const plan of raw.floorplans ?? []) {
     paths.add(planPicture(plan));
     for (const room of plan.rooms ?? []) if (room.photo) paths.add(room.photo);
   }
   return [...paths].filter(Boolean);
+}
+
+// Another config shown with a running site's files and Home Assistant areas: the setup
+// guide's preview of what is being drawn.
+export function siteFrom(raw, site) {
+  return Object.assign(index({ ...structuredClone(raw), id: `${site.id}-preview` }), {
+    raw, asset: site.asset, pictures: site.pictures, areas: site.areas, tempUnit: site.tempUnit,
+  });
 }
 
 function index(site) {
@@ -176,6 +185,9 @@ function index(site) {
     for (const room of plan.rooms ?? []) {
       room.plan = plan.id;
       room.lights ??= [];
+      // Speakers and TVs placed in the room; the area's other players join them at start (media.js).
+      room.media = Array.isArray(room.media) ? room.media.filter((m) => m?.entity) : [];
+      for (const m of room.media) label(m.entity, m.name);
       roomById.set(room.id, room);
       for (const l of room.lights) { lights.add(l.entity); names.set(l.entity, l.name ?? room.name); label(l.entity, l.name); }
       if (room.climate) climates.add(room.climate);

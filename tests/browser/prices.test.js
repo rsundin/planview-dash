@@ -140,4 +140,61 @@ describe('prices', () => {
       await close(page);
     }
   });
+  test('the price now in the grid label on the picture: öre, colours by level, units and settings', async () => {
+    const page = await harness(env, '?site=example-house', { timezoneId: TZ });
+    await page.evaluate(() => window.harness.stopTestData());
+    const PRICE = 'sensor.nordpool_kwh_se3_sek';
+    // A price in the state alone (no attributes), in a unit, then the grid label.
+    const grid = async (state, unit = 'SEK/kWh', gridW = '2700') => {
+      await page.evaluate(([id, st, u, g]) => {
+        window.store.update({ entity_id: id, state: st, attributes: u ? { unit_of_measurement: u } : {} });
+        const s = window.store.get('sensor.grid_power');
+        window.store.update({ ...s, state: g });
+        window.store.flush();
+      }, [PRICE, String(state), unit, gridW]);
+      return page.locator('.ov-flow-tag[data-end="grid"]').evaluate((n) => ({
+        on: n.classList.contains('is-on'), text: n.textContent.replace(/\s+/g, ' ').trim(), level: n.dataset.price ?? '',
+      }));
+    };
+    assert.deepEqual(await grid(0.42), { on: true, text: 'Buying 2.7 kW · 42 öre', level: 'cheap' });
+    assert.equal((await grid(0.5)).level, 'mid', '50 öre is yellow');
+    assert.equal((await grid(1)).level, 'mid', '100 öre is yellow');
+    assert.deepEqual(await grid(1.88), { on: true, text: 'Buying 2.7 kW · 188 öre', level: 'dear' });
+    assert.deepEqual(await grid(130, 'öre/kWh'), { on: true, text: 'Buying 2.7 kW · 130 öre', level: 'dear' }, 'a sensor in öre');
+    assert.equal((await grid(450, 'SEK/MWh')).text, 'Buying 2.7 kW · 45 öre', 'a sensor per MWh');
+    assert.equal((await grid(-0.03)).level, 'cheap', 'below zero');
+    // Not buying: the label still shows the price.
+    assert.deepEqual(await grid(0.75, 'SEK/kWh', '0'), { on: true, text: 'Grid · 75 öre', level: 'mid' });
+    assert.equal((await grid(0.75, 'SEK/kWh', '-1500')).text, 'Selling 1.5 kW · 75 öre');
+    // A price sensor that does not respond: no price, and no label when the grid is idle.
+    assert.equal((await grid('unavailable', 'SEK/kWh', '0')).on, false);
+    assert.deepEqual(await grid('unavailable'), { on: true, text: 'Buying 2.7 kW', level: '' });
+
+    // The levels, another currency and turning it off.
+    const E = await page.evaluate(async (url) => {
+      const { priceLevel } = await import(url);
+      return [
+        priceLevel(0.8, { levels: [1, 2] }), priceLevel(2.5, { levels: [1, 2] }),
+        priceLevel(0.2, { levels: false }), priceLevel(0.2, {}, 'EUR'), priceLevel(0.2, { levels: [0.1, 0.3] }, 'EUR'), priceLevel(null, {}),
+      ];
+    }, ENTITIES);
+    assert.deepEqual(E, ['cheap', 'dear', '', '', 'mid', '']);
+    check(page);
+    await close(page);
+
+    const off = withPrices(undefined);
+    off.energy.price.flow = false;
+    const page2 = await harness(env, '?site=example-house', { timezoneId: TZ, prepare: serve(off) });
+    const text = await page2.locator('.ov-flow-tag[data-end="grid"]').textContent();
+    assert.doesNotMatch(text, /öre/, '"flow": false keeps the price off the picture');
+    const euro = withPrices(undefined);
+    euro.currency = 'EUR';
+    const page3 = await harness(env, '?site=example-house', { timezoneId: TZ, prepare: serve(euro) });
+    await page3.evaluate(() => { window.harness.stopTestData(); window.store.update({ entity_id: 'sensor.nordpool_kwh_se3_sek', state: '0.25', attributes: { unit_of_measurement: 'EUR/kWh' } }); window.store.flush(); });
+    const eur = await page3.locator('.ov-flow-tag[data-end="grid"]').evaluate((n) => [n.textContent.replace(/\s+/g, ' ').trim(), n.dataset.price ?? '']);
+    assert.match(eur[0], /· 0\.25 EUR$/);
+    assert.equal(eur[1], '', 'no colours in euro unless levels are set');
+    check(page2); check(page3);
+    await close(page2); await close(page3);
+  });
 });

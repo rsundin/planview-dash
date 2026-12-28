@@ -2,6 +2,7 @@
 // Docs: https://developers.home-assistant.io/docs/api/websocket
 
 import { t } from '../i18n.js';
+import { historyRequest, readHistory } from './history.js';
 
 // `token` is a long-lived token string, or an async function returning a fresh access token
 // (used when reusing the Home Assistant login of the same browser, see haLogin below).
@@ -98,6 +99,13 @@ export function createHaAdapter({ url, token }) {
       return send({ type: 'config/entity_registry/get', entity_id: entityId }).then((r) => r?.config_entry_id ?? null);
     },
 
+    // A player's media browser (favourites, radio): Home Assistant's browse_media.
+    browse(entityId, contentId, contentType) {
+      const msg = { type: 'media_player/browse_media', entity_id: entityId };
+      if (contentId) Object.assign(msg, { media_content_id: contentId, media_content_type: contentType });
+      return send(msg);
+    },
+
     // Address of a Home Assistant path, such as a camera picture.
     url(path) {
       return (url || location.origin).replace(/\/$/, '') + path;
@@ -111,6 +119,16 @@ export function createHaAdapter({ url, token }) {
         send({ type: 'config/floor_registry/list' }).catch(() => []),
       ]);
       return { areas, entities, devices, floors };
+    },
+
+    // [latitude, longitude] of the home, for the sun when a day is replayed.
+    location() {
+      return send({ type: 'get_config' }).then((r) => (Number.isFinite(r?.latitude) && Number.isFinite(r?.longitude) ? [r.latitude, r.longitude] : null), () => null);
+    },
+
+    // Full states over the last `hours`, for the replay: { id: [{ t, state, attributes }] }.
+    states(ids, hours) {
+      return send(historyRequest(ids, hours)).then(readHistory);
     },
 
     // [{t: ms, v: number}] for the last `hours`. Climate entities use current_temperature.

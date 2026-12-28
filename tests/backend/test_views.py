@@ -232,6 +232,12 @@ class SitesViewTest(unittest.TestCase):
             "goodnight.minutes should be a number from 0 to 120": {"goodnight": {"minutes": 600}},
             "floorplans[0].image.dim should be a number from 0 to 0.8":
                 {"floorplans": [{"id": "a", "image": {"src": "plan.jpg", "dim": 1}}]},
+            "floorplans[0].north should be a number from 0 to 360": {"floorplans": [{"id": "a", "north": "up"}]},
+            "floorplans[0].windows[0].line should be two points":
+                {"floorplans": [{"id": "a", "windows": [{"line": [[1, 2]]}]}]},
+            "overview.lit_image should be text": {"overview": {"lit_image": True}},
+            "overview.temperature should be true or false": {"overview": {"temperature": "off"}},
+            "comfort.co2 should be two numbers, the lower first": {"comfort": {"co2": [1400, 800]}},
             "goodnight.then should be a script entity id": {"goodnight": {"then": "lock.front_door"}},
             "all_lights.exclude should be a list of entity ids": {"all_lights": {"exclude": "light.garden"}},
             "overview.solar.panels[0] should be a list of at least three [x, y] number pairs":
@@ -248,6 +254,14 @@ class SitesViewTest(unittest.TestCase):
                 {"overview": {"zones": [{"id": "z", "lamps": [{"type": "line", "line": "along the fence"}]}]}},
             "overview.zones[0].lamps should be a list":
                 {"overview": {"zones": [{"id": "z", "lamps": {"at": [1, 2]}}]}},
+            "floorplans[0].rooms[0].media[0].entity should be a media player entity id":
+                {"floorplans": [{"id": "a", "rooms": [{"id": "b", "media": [{"entity": "light.x"}]}]}]},
+            "floorplans[0].rooms[0].media[0].at should be an [x, y] number pair":
+                {"floorplans": [{"id": "a", "rooms": [{"id": "b", "media": [{"entity": "media_player.x", "at": 5}]}]}]},
+            "music.exclude should be a list of entity ids": {"music": {"exclude": "media_player.x"}},
+            "screens[0].id should be text": {"screens": [{"name": "Hall"}]},
+            "screens[0].hide_rooms should be a list of room ids": {"screens": [{"id": "guest", "hide_rooms": "office"}]},
+            "closed_house.frost should be a number": {"closed_house": {"frost": "low"}},
         }
         for reason, data in cases.items():
             with self.subTest(reason=reason):
