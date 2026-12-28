@@ -4,6 +4,8 @@
 // Home Assistant sets a new `hass` object on every state change; setHass() compares
 // the state objects and passes only the changed ones on to the store.
 
+import { historyRequest, readHistory } from './history.js';
+
 export function createHassAdapter(initialHass) {
   let hass = initialHass;
   let store = null;
@@ -88,6 +90,17 @@ export function createHassAdapter(initialHass) {
         hass.callWS({ type: 'config/floor_registry/list' }).catch(() => []),
       ]);
       return { areas, entities, devices, floors };
+    },
+
+    // [latitude, longitude] of the home, for the sun when a day is replayed.
+    location() {
+      const { latitude, longitude } = hass?.config ?? {};
+      return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : null;
+    },
+
+    // Full states over the last `hours`, for the replay: { id: [{ t, state, attributes }] }.
+    async states(ids, hours) {
+      return readHistory(await hass.callWS(historyRequest(ids, hours)));
     },
 
     async history(entityId, hours = 24) {

@@ -232,6 +232,12 @@ class SitesViewTest(unittest.TestCase):
             "goodnight.minutes should be a number from 0 to 120": {"goodnight": {"minutes": 600}},
             "floorplans[0].image.dim should be a number from 0 to 0.8":
                 {"floorplans": [{"id": "a", "image": {"src": "plan.jpg", "dim": 1}}]},
+            "floorplans[0].north should be a number from 0 to 360": {"floorplans": [{"id": "a", "north": "up"}]},
+            "floorplans[0].windows[0].line should be two points":
+                {"floorplans": [{"id": "a", "windows": [{"line": [[1, 2]]}]}]},
+            "overview.lit_image should be text": {"overview": {"lit_image": True}},
+            "overview.temperature should be true or false": {"overview": {"temperature": "off"}},
+            "comfort.co2 should be two numbers, the lower first": {"comfort": {"co2": [1400, 800]}},
             "goodnight.then should be a script entity id": {"goodnight": {"then": "lock.front_door"}},
             "all_lights.exclude should be a list of entity ids": {"all_lights": {"exclude": "light.garden"}},
             "overview.solar.panels[0] should be a list of at least three [x, y] number pairs":

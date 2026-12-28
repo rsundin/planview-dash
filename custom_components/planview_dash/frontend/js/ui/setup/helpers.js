@@ -64,5 +64,16 @@ export function createHelpers(ctx) {
   }
   const areaPick = () => (areas.list.length ? { label: t('setup.area'), options: [['', t('setup.noArea')], ...freeAreas()] } : null);
 
-  return { field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, label, entityOptions, rooms, freeAreas, areaPick };
+  // A prompt for an image model, with a button that copies it.
+  const prompt = (title, text) => {
+    const copy = el('button', { class: 'chip', type: 'button' }, t('editor.copy'));
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(text)
+      .then(() => { status.textContent = t('editor.copied'); })
+      .catch(() => { status.textContent = t('setup.copyManual'); }));
+    return el('div', { class: 'setup-prompt' },
+      el('div', { class: 'row-between' }, el('strong', {}, title), copy),
+      el('pre', {}, text));
+  };
+
+  return { prompt, field, section, intro, isExample, exampleNote, input, select, fileButton, ext, imageSize, upload, slug, uniqueId, label, entityOptions, rooms, freeAreas, areaPick };
 }

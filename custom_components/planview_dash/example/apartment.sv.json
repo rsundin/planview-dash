@@ -23,6 +23,12 @@
         ]
       },
       "outline": [[90, 90], [935, 90], [935, 830], [905, 830], [905, 960], [118, 960], [118, 830], [90, 830]],
+      "north": 0,
+      "windows": [
+        { "line": [[190, 775], [410, 775]] },
+        { "line": [[460, 775], [600, 775]] },
+        { "line": [[705, 800], [870, 800]] }
+      ],
       "rooms": [
         {
           "id": "hall",
@@ -44,7 +50,7 @@
         },
         {
           "id": "living_room",
-          "sensors": ["cover.living_room_blinds", "binary_sensor.living_room_motion"],
+          "sensors": ["cover.living_room_blinds", "binary_sensor.living_room_motion", "sensor.living_room_humidity"],
           "name": "Vardagsrum",
           "area": [[110, 375], [160, 375], [160, 470], [440, 470], [440, 775], [110, 775]],
           "climate": "climate.living_room",
@@ -64,6 +70,7 @@
         {
           "id": "kitchen",
           "name": "Kök",
+          "sensors": ["sensor.fridge_power"],
           "area": [[440, 470], [670, 470], [670, 775], [440, 775]],
           "lights": [
             {
@@ -93,7 +100,7 @@
         },
         {
           "id": "bathroom",
-          "sensors": ["binary_sensor.bathroom_leak", "sensor.bathroom_leak_battery"],
+          "sensors": ["binary_sensor.bathroom_leak", "sensor.bathroom_leak_battery", "sensor.bathroom_humidity", "sensor.washing_machine_power"],
           "name": "Badrum",
           "area": [[675, 115], [915, 115], [915, 465], [770, 465], [770, 350], [675, 350]],
           "climate": "climate.bathroom_floor",
@@ -112,7 +119,7 @@
         },
         {
           "id": "bedroom",
-          "sensors": ["cover.bedroom_curtains", "binary_sensor.bedroom_window"],
+          "sensors": ["cover.bedroom_curtains", "binary_sensor.bedroom_window", "sensor.bedroom_co2"],
           "name": "Sovrum",
           "area": [[675, 475], [915, 475], [915, 800], [675, 800]],
           "climate": "climate.bedroom",
@@ -190,7 +197,12 @@
       "media_player.kitchen_speaker": { "name": "Kökets högtalare", "room": "kitchen", "state": "idle", "volume": 0.2 }
     },
     "color_temps": { "light.kitchen_pendant": 4500, "light.dining_table": 2200 },
-    "sensors": { "cover.living_room_blinds": {"state": "open", "attributes": {"device_class": "blind", "current_position": 100, "supported_features": 15}, "name": "Persienner"}, "cover.bedroom_curtains": {"state": "closed", "attributes": {"device_class": "curtain", "current_position": 0, "supported_features": 15}, "name": "Gardiner"},"binary_sensor.front_door": {"device_class": "door", "state": "off", "name": "Ytterdörr"}, "lock.front_door": {"state": "unlocked", "name": "Ytterdörrens lås"}, "binary_sensor.living_room_motion": {"device_class": "motion", "state": "on", "name": "Rörelse vardagsrum"}, "binary_sensor.bathroom_leak": {"device_class": "moisture", "state": "off", "name": "Läckagegivare"}, "sensor.bathroom_leak_battery": {"device_class": "battery", "state": "12", "unit": "%", "name": "Läckagegivarens batteri"}, "binary_sensor.bedroom_window": {"device_class": "window", "state": "off", "name": "Sovrumsfönster"}},
+    "sensors": {
+    "sensor.living_room_humidity": {"device_class": "humidity", "state": "39", "unit": "%", "name": "Fukt vardagsrum"},
+    "sensor.fridge_power": {"device_class": "power", "state": "58", "unit": "W", "name": "Kylskåp"},
+    "sensor.bathroom_humidity": {"device_class": "humidity", "state": "68", "unit": "%", "name": "Fukt badrum"},
+    "sensor.washing_machine_power": {"device_class": "power", "state": "430", "unit": "W", "name": "Tvättmaskin"},
+    "sensor.bedroom_co2": {"device_class": "carbon_dioxide", "state": "980", "unit": "ppm", "name": "CO₂ sovrum"}, "cover.living_room_blinds": {"state": "open", "attributes": {"device_class": "blind", "current_position": 100, "supported_features": 15}, "name": "Persienner"}, "cover.bedroom_curtains": {"state": "closed", "attributes": {"device_class": "curtain", "current_position": 0, "supported_features": 15}, "name": "Gardiner"},"binary_sensor.front_door": {"device_class": "door", "state": "off", "name": "Ytterdörr"}, "lock.front_door": {"state": "unlocked", "name": "Ytterdörrens lås"}, "binary_sensor.living_room_motion": {"device_class": "motion", "state": "on", "name": "Rörelse vardagsrum"}, "binary_sensor.bathroom_leak": {"device_class": "moisture", "state": "off", "name": "Läckagegivare"}, "sensor.bathroom_leak_battery": {"device_class": "battery", "state": "12", "unit": "%", "name": "Läckagegivarens batteri"}, "binary_sensor.bedroom_window": {"device_class": "window", "state": "off", "name": "Sovrumsfönster"}},
     "colors": { "light.living_room_floor_lamp": [176, 96, 255], "light.balcony_string": [255, 120, 190], "light.bedside": [255, 150, 80] },
     "sun": {
       "rise": "07:30",

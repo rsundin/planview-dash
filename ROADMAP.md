@@ -16,15 +16,18 @@ In beta as **1.1.0-beta.1**, published as a pre-release beside 1.0.0. Try it on 
 - **The whole house playing**: what plays where in the header, with Pause all; goodnight can pause the music and turn off the TVs. In 1.1.0-beta.1.
 - **Screen profiles and guest mode** per wall screen (moved up from 1.2). In 1.1.0-beta.1.
 - **The closed house** for a summer house, with frost and damp warnings, and **warm up before arrival** (moved up from 1.3). In 1.1.0-beta.1.
+- **The electricity price now at the grid** on the picture, green, yellow or red by level. In 1.1.0-beta.1.
 - **The house as screensaver** with clock, weather, the next event, warnings and what is playing (moved up from 1.2). A photo-frame mode comes later. In 1.1.0-beta.1.
+- **Light and warmth you can see**: light that fills its room and stops at the walls, a colour scale for warm and cold, temperature on the overview, sunlight through the windows, a calmer energy flow. In 1.1.0-beta.1.
+- **Humidity, CO₂ and power per room** as alternatives to the temperature colours. In 1.1.0-beta.1.
+- **Replay the day** on the picture and the floor plans. In 1.1.0-beta.1.
+- **Quicker pictures and floor plans**: windows and lamps suggested from a lights-on picture, one board with every tool, rooms from one tap, or a plan drawn on a grid. In 1.1.0-beta.1.
 
 ## 1.2: More of the home on the picture
 
 - **People in rooms**, from person entities and room presence sensors (off by default).
 - **Doors and windows where they are**, opening on the plan and the picture.
 - **Appliances**: when the washing machine is done.
-- **Power per room** as an energy view of the floor plan.
-- **Humidity and CO₂** as alternatives to the temperature tint.
 - **Solar forecast** beside the live flow, a **car charging plan** from the cheapest hours, and an optional **capacity peak** tracker for grid companies that charge by peak.
 
 ## 1.3: Wall screens
@@ -40,6 +43,6 @@ In beta as **1.1.0-beta.1**, published as a pre-release beside 1.0.0. Try it on 
 
 ## Later
 
-- A timeline to scrub through today on the picture, heating schedules per room, sunlight through windows, a daily summary written by AI (off by default), camera events with AI summaries, a community section for Home Assistant's dashboards.
+- Heating schedules per room, a daily summary written by AI (off by default), camera events with AI summaries, a community section for Home Assistant's dashboards.
 
 The working plan with tasks and acceptance criteria is [docs/roadmap/plan.md](docs/roadmap/plan.md), where the project stands is [docs/roadmap/status-2026-11.md](docs/roadmap/status-2026-11.md), and the research behind it is [docs/roadmap/research-2026-11.md](docs/roadmap/research-2026-11.md).

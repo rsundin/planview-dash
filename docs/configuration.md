@@ -15,7 +15,7 @@ Everything except `name` and at least one floor plan is optional. A card whose e
 | `language` | text | Dashboard language: `sv` (default), `en`, `da`, `de`, `fi`, `nb` or `nl`. Danish, German, Finnish, Norwegian and Dutch are machine-assisted; see [translating.md](translating.md) |
 | `locale` | text | Number and time format. Default: the language's own (`sv-SE`, `en-GB`, `da-DK`, `de-DE`, `fi-FI`, `nb-NO`, `nl-NL`) |
 | `currency` | text | For price and cost, default `SEK` |
-| `comfort` | `{ low, high }` | Temperature range for rooms without a thermostat, in Home Assistant's temperature unit: default 19–23 °C, or 66–73 °F in a home set to Fahrenheit |
+| `comfort` | `{ low, high, humidity, co2 }` | `humidity` and `co2` (from 1.1) are `[low, high]` for the floor plan's humidity and CO₂ colours: default `[30, 60]` % and `[800, 1400]` ppm. `low` and `high`: temperature range for rooms without a thermostat, in Home Assistant's temperature unit: default 19–23 °C, or 66–73 °F in a home set to Fahrenheit |
 | `overview` | object | The overview image, see below. Leave out to open straight into the floor plan |
 | `floorplans` | list | One or more floor plans, for example one per storey or building |
 | `energy` | object | Entities for power, energy and price |
@@ -60,6 +60,10 @@ Rooms, buildings and floor plans linked to Home Assistant areas and floors take 
 - Exactly the same size and framing as `image`, so every coordinate still lines up.
 - **Every light off**, windows dark. The dashboard adds the light itself, so a lamp that is lit in the picture would stay lit when it is switched off.
 - Blue hour rather than full dark, so the buildings stay readable.
+
+`lit_image` (optional, from 1.1) is the evening picture with every lamp on, the same size again. In the evening it shows through where a lamp or a window is on, so the light is the picture's own; coloured lamps, and all light in light mode, are drawn as before. It needs `night_image`. The setup guide also reads it to suggest windows and lamps.
+
+`"temperature": false` (from 1.1) takes the temperature at the top of each building, and the **Heat** button, off the picture.
 
 ### buildings
 
@@ -146,6 +150,9 @@ Each panel outline glows green while the panels produce, stronger as production 
 
 - Millimetres can be read straight off a dimensioned floor plan. Pick any origin, an outer corner works well.
 - `outline` is the outer walls. Without it the rooms are used.
+- `north` (from 1.1) is where north is, in degrees clockwise from the top of the picture, and `windows` the windows in the walls: `[{ "line": [[220, 80], [345, 80]] }]`, two points each. Together they let the sun in: a patch of light on the floor that follows `sun.sun`, weaker behind clouds (`weather`).
+- `"layout": "drawn"` (from 1.1) marks a plan drawn on the setup guide's grid, in millimetres: until it has a picture, walls are drawn round each room.
+- Humidity, CO₂ and power per room (from 1.1) come from sensors with that `device_class` in the room's `ha_area` and in `sensors`. Power sensors named under `energy` are left out, and so are those on a device behind another metered one, so nothing counts twice.
 - Lamps glow in their own light on the floor plan and the overview picture: a white light set by colour temperature (`color_temp_kelvin`) in that temperature, from candle-warm to daylight, a coloured one in its `rgb_color`. Lamps that report neither glow in the theme's warm light.
 - `ha_area` links the room to a Home Assistant area by its area id. The room then shows the area's name as it is in Home Assistant, and the setup guide can add the area's lights, thermostat and temperature sensor. Without it, `name` is used. (`area` is the room's outline on the floor plan, not a Home Assistant area.)
 - `label` moves the room name when the middle of the room is a poor spot, such as in an L-shaped room.
@@ -195,7 +202,7 @@ A row above the picture shows, most serious first: alarms (smoke, gas, carbon mo
 }
 ```
 
-- One line for each real flow, from where the power comes from (solar panels, battery, grid) to where it goes (house, car charger, battery, grid), in the colour of the source. Wider and faster with more power, with the kilowatts on the line. Labels at the battery, the grid, the charger and the house say what each one does. Read from `energy.pv_power`, `grid_power`, `battery_power` and `charger_power`; the energy card says the same in one sentence.
+- One line for each real flow, from where the power comes from (solar panels, battery, grid) to where it goes (house, car charger, battery, grid), in the colour of the source. Wider, denser and faster with more power. Labels at the battery, the grid, the charger and the house say what each one does and how many kilowatts, and a line has its own number only when no label says it. A ring round the house grows with what the house uses, in the colours of its sources, and the battery's label has a gauge. Read from `energy.pv_power`, `grid_power`, `battery_power` and `charger_power`; the energy card says the same in one sentence.
 - The split follows the balance: solar is used first, then the battery, then the grid; the house is served first, then the car, the battery and export. The house's own use is worked out from that balance when `grid_power` is set, so it always adds up.
 - `energy_points` are image pixels, placed in the setup guide. Without `house` the middle of the building under the solar panels is used; without `grid` the bottom edge below the house. The battery and the charger are drawn only once placed.
 - `grid_power` above zero is bought from the grid and `battery_power` above zero is the battery discharging. If your sensors count the other way, set `"grid_invert": true` or `"battery_invert": true` under `energy`, or tick **Direction** in the setup guide's Energy step, which shows how each one reads right now. The energy card's rows use the same direction as the picture and the sentence. `charger_power` counts as a load whichever sign it has, and solar is never read below zero (many inverters report a few watts negative at night).
@@ -355,6 +362,12 @@ Power may be in any of Home Assistant's power units (W, kW, MW, mW, GW, BTU/h); 
 `energy.price.window_hours` (default 3) is the length of the cheapest run of hours the price card points out, from now over today and, once published, tomorrow (`tomorrow` or `raw_tomorrow` attribute; `tomorrow_attribute` if yours differs). The window is counted in the prices' own slots, so with quarter-hour prices it can start at a quarter past. The card also says when the price in the slot running now is cheap or expensive compared with the rest of the day. The chart has one bar per slot and marks the one running now.
 
 **Home Assistant's own Nord Pool integration** keeps its prices behind the `nordpool.get_prices_for_date` action instead of in attributes. When the price entity has no price attributes, the card asks that action for today and, from 13:00, tomorrow. It finds the integration's config entry from the entity; set `config_entry` if that does not work, `area` (for example `"SE3"`) to pick an area, and `action_divisor` if your prices are not per MWh (default 1000, giving per kWh). `"action": false` turns this off.
+
+**The price now on the picture.** When the overview shows the energy flow, the grid's label carries the price in the slot running now, also when nothing is bought or sold: "Buying 2.7 kW · 42 öre". In kronor it is shown in öre (øre for NOK and DKK), otherwise as `0.25 EUR`. It is read in the price sensor's unit, so SEK/kWh, öre/kWh and per MWh all work. The price, the label's outline and the lines from the grid are green below the first of `levels`, yellow between them and red above the second. `levels` is per kWh in the main currency unit and defaults to `[0.5, 1]` for SEK, NOK and DKK (under 50 öre green, 50 to 100 yellow, over 100 red); other currencies get colours once `levels` is set, for example `[0.1, 0.25]` in euro. `"levels": false` keeps the price without colours, and `"flow": false` keeps it off the picture.
+
+```json
+"price": { "entity": "sensor.nordpool_kwh_se3_sek", "levels": [0.5, 1] }
+```
 
 ## Placement mode
 

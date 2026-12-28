@@ -77,15 +77,29 @@ Sizes as in plan.md (S under a day, M one to three days, L more). The plan's pri
 #### H3 (narrowed): Appliances. Size: S
 - What is left of H3 once media moves to MU1–MU4: washer, dryer and dishwasher running and done, robot vacuum status in its room.
 
+### Light, warmth and quicker drawing (LV1–LV7)
+
+Added to 1.1 by the owner on 26 December 2026, after a review of what the pictures show and how they are made. Status: done (v1.1.0-beta.1).
+
+- **LV1: Light fills its room.** Glow clipped to the walls, lit rooms at full strength, brightness arcs, clear marks by day.
+- **LV2: Warm and cold as a scale**, with a legend, on the floor plan and per building on the overview.
+- **LV3: A calmer energy flow.** Each number once, a ring for the house's use, a battery gauge, the grid's lines in the price's colour.
+- **LV4: Sunlight through windows**, from `north`, `windows`, the sun and the weather.
+- **LV5: The drawing board** (`ui/setup/board.js`): one picture that stays open with every tool, copies, free corners and an evening preview.
+- **LV6: The lights-on picture**: windows and lamps suggested (`ui/setup/trace.js`), and photographic light (`views/photolight.js`).
+- **LV7: Floor plans with less drawing**: rooms from one tap, quick-start tiles dragged into place, a plan drawn on a grid.
+
+**H5**, **H6** and **RP1** below shipped with it.
+
 ### 1.2: Lights, temperature and energy, deeper
 
 The owner's top three get the next milestone.
 
 - **LI1: Colour and white from the room panel. Size: S.** A long press on a lamp (or a row in the panel) opens colour and white temperature for lamps whose `supported_color_modes` allow it; scenes in the room's area as one-tap chips. [P2]
-- **H6: Climate overlays** (from plan.md): temperature, humidity and CO₂ as the floor plan tint. Competitors have it [P9][P10].
+- **H6: Climate overlays** (from plan.md, done (v1.1.0-beta.1)): temperature, humidity and CO₂ as the floor plan tint. Competitors have it [P9][P10].
 - **CL1: Heating schedules per room. Size: M.** Moved up from "Later": show and edit the room's schedule in the room panel through Home Assistant's schedule helper or the Scheduler integration when installed [P18][P19]. Read-only when neither is there.
-- **H5: Power per room** and **E1: Solar forecast** (from plan.md).
-- **RP1: Replay the day. Size: L.** Moved up from "Later" (the day timeline): a scrubber over the last 24 hours on the picture and plan, for lights, doors, heating, music and energy flow, from Home Assistant's history. Device Floorplan has just shipped it [P10]; on a real picture of the house it is more striking.
+- **H5: Power per room** (done (v1.1.0-beta.1)) and **E1: Solar forecast** (from plan.md).
+- **RP1: Replay the day. Size: L. Status: done (v1.1.0-beta.1), without music.** Moved up from "Later" (the day timeline): a scrubber over the last 24 hours on the picture and plan, for lights, doors, heating, music and energy flow, from Home Assistant's history. Device Floorplan has just shipped it [P10]; on a real picture of the house it is more striking.
 
 ### 1.3: The home on the picture
 

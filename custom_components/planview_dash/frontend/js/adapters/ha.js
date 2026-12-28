@@ -2,6 +2,7 @@
 // Docs: https://developers.home-assistant.io/docs/api/websocket
 
 import { t } from '../i18n.js';
+import { historyRequest, readHistory } from './history.js';
 
 // `token` is a long-lived token string, or an async function returning a fresh access token
 // (used when reusing the Home Assistant login of the same browser, see haLogin below).
@@ -118,6 +119,16 @@ export function createHaAdapter({ url, token }) {
         send({ type: 'config/floor_registry/list' }).catch(() => []),
       ]);
       return { areas, entities, devices, floors };
+    },
+
+    // [latitude, longitude] of the home, for the sun when a day is replayed.
+    location() {
+      return send({ type: 'get_config' }).then((r) => (Number.isFinite(r?.latitude) && Number.isFinite(r?.longitude) ? [r.latitude, r.longitude] : null), () => null);
+    },
+
+    // Full states over the last `hours`, for the replay: { id: [{ t, state, attributes }] }.
+    states(ids, hours) {
+      return send(historyRequest(ids, hours)).then(readHistory);
     },
 
     // [{t: ms, v: number}] for the last `hours`. Climate entities use current_temperature.
